@@ -1,0 +1,845 @@
+@echo off
+rem ---------------------------------------------------------------------------
+rem Deploys Keycloak from its zip as a Windows service run by Apache Commons Daemon procrun:
+rem unzips it, secures and configures it, then copies procrun and service.bat into its bin\
+rem folder and runs 'bin\service.bat install', which then manages the service as Tomcat's does.
+rem
+rem Usage, as Administrator: deploy-keycloak-service.bat [OPTIONS] KEYCLOAK_ZIP [INSTALL_ROOT]
+rem                          [SERVICE_NAME]
+rem Options: run with /?, or see README.md (docs\help.html).
+rem Needs service.bat next to this script, 64-bit Windows 10 1803 / Server 2019 or later, and a
+rem 64-bit Java 21+. Exit codes: 0 done; 1 not installed; 3 installed, but Keycloak stopped while
+rem starting.
+rem ---------------------------------------------------------------------------
+setlocal EnableExtensions DisableDelayedExpansion
+
+rem Read before the argument loop: shift moves %0 too.
+set "SCRIPT_DIR=%~dp0"
+set "SCRIPT_NAME=%~nx0"
+
+set "PROCRUN_VERSION=1.6.1"
+set "PROCRUN_ZIP=commons-daemon-%PROCRUN_VERSION%-bin-windows.zip"
+set "PROCRUN_URL=https://archive.apache.org/dist/commons/daemon/binaries/windows/%PROCRUN_ZIP%"
+rem Pinned from the release's .sha512 file; the zip's signature matches the Apache Commons KEYS.
+set "PROCRUN_SHA512=a878177edc92e663c1113858f8903451ec02b5b033bca373bea4f8761d9196323771301fcd6a7b8387d8e2300f7a1056b9e08e83fca9703df32ac3ecd5b129f7"
+
+set "MIN_JAVA_VERSION=21"
+rem Well-known SIDs, as account names are localized: LocalService, SYSTEM, Administrators, Users.
+set "SID_SERVICE=*S-1-5-19"
+set "SID_SYSTEM=*S-1-5-18"
+set "SID_ADMINS=*S-1-5-32-544"
+set "SID_USERS=*S-1-5-32-545"
+rem Seconds to wait for Keycloak's "started in" log line after starting the service.
+set "START_TIMEOUT=180"
+
+set "WORK_DIR="
+set "EXTRACT_DIR="
+set "CREATED_HOME="
+
+rem --- Arguments --------------------------------------------------------------
+set "START_SERVICE=1"
+set "KC_ZIP="
+set "KC_CONF="
+set "KC_CERT="
+set "KC_KEY="
+set "KC_KEYSTORE="
+set "TRUSTSTORE_COUNT=0"
+set "CLIENT_CA_COUNT=0"
+set "CLIENT_AUTH="
+set "MGMT_CLIENT_AUTH="
+set "MGMT_PORT="
+set "HTTPS_PORT="
+set "FIREWALL_HTTPS="
+set "FIREWALL_MGMT="
+set "FIREWALL_HTTP="
+rem Not named KC_...: Keycloak reads every KC_ variable as an option.
+set "SERVER_HOSTNAME="
+set "ENABLE_HTTP="
+set "HTTP_PORT="
+set "PROXY_HEADERS="
+set "HEAP_MIN="
+set "HEAP_MAX="
+set "STARTUP="
+set "RECOVERY="
+set "INSTALL_ROOT="
+set "SERVICE_NAME="
+:parse_args
+if "%~1"=="" goto :args_parsed
+set "ARG=%~1"
+if "%ARG%"=="/?" goto :usage
+if /i "%ARG%"=="/nostart" set "START_SERVICE=" & shift & goto :parse_args
+if /i "%ARG%"=="/conf" if "%~2"=="" call :fail "/conf needs the path of a keycloak.conf file." & exit /b 1
+if /i "%ARG%"=="/conf" set "KC_CONF=%~f2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/cert" if "%~2"=="" call :fail "/cert needs the path of a PEM certificate file." & exit /b 1
+if /i "%ARG%"=="/cert" set "KC_CERT=%~f2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/key" if "%~2"=="" call :fail "/key needs the path of a PEM private key file." & exit /b 1
+if /i "%ARG%"=="/key" set "KC_KEY=%~f2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/keystore" if "%~2"=="" call :fail "/keystore needs the path of a .p12, .pfx or .jks file." & exit /b 1
+if /i "%ARG%"=="/keystore" set "KC_KEYSTORE=%~f2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/truststore" if "%~2"=="" call :fail "/truststore needs the path of a PEM certificate file." & exit /b 1
+if /i "%ARG%"=="/truststore" call :add_truststore "%~f2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/client-ca" if "%~2"=="" call :fail "/client-ca needs the path of a PEM certificate file." & exit /b 1
+if /i "%ARG%"=="/client-ca" call :add_client_ca "%~f2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/client-auth" if "%~2"=="" call :fail "/client-auth needs request or required." & exit /b 1
+if /i "%ARG%"=="/client-auth" set "CLIENT_AUTH=%~2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/management-client-auth" if "%~2"=="" call :fail "/management-client-auth needs none, request or required." & exit /b 1
+if /i "%ARG%"=="/management-client-auth" set "MGMT_CLIENT_AUTH=%~2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/management-port" if "%~2"=="" call :fail "/management-port needs a port number." & exit /b 1
+if /i "%ARG%"=="/management-port" set "MGMT_PORT=%~2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/https-port" if "%~2"=="" call :fail "/https-port needs a port number." & exit /b 1
+if /i "%ARG%"=="/https-port" set "HTTPS_PORT=%~2" & shift & shift & goto :parse_args
+for %%o in (/hostname /http-port /proxy-headers /java-home /heap-min /heap-max /startup) do if /i "%ARG%"=="%%o" if "%~2"=="" call :fail "%%o needs a value; run %SCRIPT_NAME% alone for help." & exit /b 1
+if /i "%ARG%"=="/hostname" set "SERVER_HOSTNAME=%~2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/http-enabled" set "ENABLE_HTTP=1" & shift & goto :parse_args
+if /i "%ARG%"=="/http-port" set "HTTP_PORT=%~2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/proxy-headers" set "PROXY_HEADERS=%~2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/java-home" set "JAVA_HOME=%~f2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/heap-min" set "HEAP_MIN=%~2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/heap-max" set "HEAP_MAX=%~2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/startup" set "STARTUP=%~2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/recovery" set "RECOVERY=1" & shift & goto :parse_args
+if /i "%ARG%"=="/firewall" set "FIREWALL_HTTPS=1" & shift & goto :parse_args
+if /i "%ARG%"=="/firewall-management" set "FIREWALL_MGMT=1" & shift & goto :parse_args
+if /i "%ARG%"=="/firewall-http" set "FIREWALL_HTTP=1" & shift & goto :parse_args
+if "%ARG:~0,1%"=="/" call :fail "Unknown option %ARG%; run %SCRIPT_NAME% alone for help." & exit /b 1
+if not defined KC_ZIP set "KC_ZIP=%~f1" & shift & goto :parse_args
+if not defined INSTALL_ROOT set "INSTALL_ROOT=%~f1" & shift & goto :parse_args
+if not defined SERVICE_NAME set "SERVICE_NAME=%~1" & shift & goto :parse_args
+call :fail "Too many arguments; run %SCRIPT_NAME% alone for help." & exit /b 1
+:args_parsed
+if not defined KC_ZIP goto :usage
+if not defined INSTALL_ROOT set "INSTALL_ROOT=%ProgramFiles%\Keycloak"
+if not defined SERVICE_NAME set "SERVICE_NAME=Keycloak"
+call :check_service_name || exit /b 1
+
+if not exist "%KC_ZIP%" call :fail "Keycloak zip not found: %KC_ZIP%" & exit /b 1
+if not defined KC_CONF goto :conf_checked
+if not exist "%KC_CONF%" call :fail "Configuration file not found: %KC_CONF%" & exit /b 1
+if exist "%KC_CONF%\" call :fail "/conf needs a file, not a folder: %KC_CONF%" & exit /b 1
+:conf_checked
+if not defined KC_CERT if not defined KC_KEY goto :cert_checked
+if not defined KC_CERT call :fail "/key needs /cert: give the certificate too." & exit /b 1
+if not defined KC_KEY call :fail "/cert needs /key: give the private key too." & exit /b 1
+call :check_pem "%KC_CERT%" /cert "BEGIN CERTIFICATE" "certificate" || exit /b 1
+call :check_pem "%KC_KEY%" /key "PRIVATE KEY-----" "private key" || exit /b 1
+:cert_checked
+
+if not defined KC_KEYSTORE goto :keystore_checked
+if defined KC_CERT call :fail "/keystore replaces /cert and /key: give one or the other." & exit /b 1
+if not exist "%KC_KEYSTORE%" call :fail "/keystore file not found: %KC_KEYSTORE%" & exit /b 1
+if exist "%KC_KEYSTORE%\" call :fail "/keystore needs a file, not a folder: %KC_KEYSTORE%" & exit /b 1
+rem The type is set explicitly in keycloak.conf, from the extension, as keytool needs it too.
+set "KEYSTORE_TYPE="
+for %%f in ("%KC_KEYSTORE%") do set "KEYSTORE_EXT=%%~xf"
+if /i "%KEYSTORE_EXT%"==".p12" set "KEYSTORE_TYPE=PKCS12" & set "KEYSTORE_NAME=server.p12"
+if /i "%KEYSTORE_EXT%"==".pfx" set "KEYSTORE_TYPE=PKCS12" & set "KEYSTORE_NAME=server.p12"
+if /i "%KEYSTORE_EXT%"==".jks" set "KEYSTORE_TYPE=JKS" & set "KEYSTORE_NAME=server.jks"
+if not defined KEYSTORE_TYPE call :fail "/keystore needs a .p12, .pfx or .jks file: %KC_KEYSTORE%" & exit /b 1
+:keystore_checked
+
+rem Two values for the same option would leave it unclear which certificate Keycloak uses.
+if not defined KC_CONF goto :tls_checked
+if not defined KC_CERT if not defined KC_KEYSTORE goto :tls_checked
+findstr /r /i /c:"^ *https-certificate-file *=" /c:"^ *https-certificate-key-file *=" /c:"^ *https-key-store-[a-z]* *=" /c:"^ *https-management-certificate-[a-z-]* *=" /c:"^ *https-management-key-store-[a-z]* *=" "%KC_CONF%" >nul
+if not errorlevel 1 call :fail "%KC_CONF% already sets an HTTPS certificate or keystore: remove those lines, or leave out /cert, /key and /keystore." & exit /b 1
+:tls_checked
+for /l %%i in (1,1,%TRUSTSTORE_COUNT%) do call :check_truststore %%i || exit /b 1
+
+if "%CLIENT_CA_COUNT%"=="0" if defined CLIENT_AUTH call :fail "/client-auth needs /client-ca: the CAs whose client certificates to accept." & exit /b 1
+if "%CLIENT_CA_COUNT%"=="0" goto :client_ca_checked
+if not defined CLIENT_AUTH set "CLIENT_AUTH=request"
+if /i "%CLIENT_AUTH%"=="request" set "CLIENT_AUTH=request" & goto :client_auth_checked
+if /i "%CLIENT_AUTH%"=="required" set "CLIENT_AUTH=required" & goto :client_auth_checked
+call :fail "/client-auth takes request or required, not %CLIENT_AUTH%." & exit /b 1
+:client_auth_checked
+for /l %%i in (1,1,%CLIENT_CA_COUNT%) do call :check_client_ca %%i || exit /b 1
+if not defined KC_CONF goto :client_ca_checked
+findstr /r /i /c:"^ *https-trust-store-[a-z]* *=" /c:"^ *https-client-auth *=" "%KC_CONF%" >nul
+if not errorlevel 1 call :fail "%KC_CONF% already sets an HTTPS trust store or client authentication: remove those lines, or leave out /client-ca and /client-auth." & exit /b 1
+:client_ca_checked
+
+if not defined MGMT_CLIENT_AUTH goto :mgmt_client_auth_checked
+if /i "%MGMT_CLIENT_AUTH%"=="none" set "MGMT_CLIENT_AUTH=none" & goto :mgmt_client_auth_valid
+if /i "%MGMT_CLIENT_AUTH%"=="request" set "MGMT_CLIENT_AUTH=request" & goto :mgmt_client_auth_valid
+if /i "%MGMT_CLIENT_AUTH%"=="required" set "MGMT_CLIENT_AUTH=required" & goto :mgmt_client_auth_valid
+call :fail "/management-client-auth takes none, request or required, not %MGMT_CLIENT_AUTH%." & exit /b 1
+:mgmt_client_auth_valid
+rem The management interface checks client certificates against the main trust store, /client-ca.
+if not "%MGMT_CLIENT_AUTH%"=="none" if "%CLIENT_CA_COUNT%"=="0" call :fail "/management-client-auth %MGMT_CLIENT_AUTH% needs /client-ca: the CAs whose client certificates to accept." & exit /b 1
+if not defined KC_CONF goto :mgmt_client_auth_checked
+findstr /r /i /c:"^ *https-management-client-auth *=" "%KC_CONF%" >nul
+if not errorlevel 1 call :fail "%KC_CONF% already sets https-management-client-auth: remove that line, or leave out /management-client-auth." & exit /b 1
+:mgmt_client_auth_checked
+
+if defined MGMT_PORT call :check_port "%MGMT_PORT%" /management-port http-management-port || exit /b 1
+if defined HTTPS_PORT call :check_port "%HTTPS_PORT%" /https-port https-port || exit /b 1
+if defined HTTP_PORT call :check_port "%HTTP_PORT%" /http-port http-port || exit /b 1
+rem The ports Keycloak will use: this script's options, else the /conf file's, else its defaults.
+set "MGMT_PORT_USED=9000"
+set "HTTPS_PORT_USED=8443"
+set "HTTP_PORT_USED=8080"
+set "HTTP_ENABLED=false"
+if defined KC_CONF call :conf_value "%KC_CONF%" http-management-port MGMT_PORT_USED
+if defined KC_CONF call :conf_value "%KC_CONF%" https-port HTTPS_PORT_USED
+if defined KC_CONF call :conf_value "%KC_CONF%" http-port HTTP_PORT_USED
+if defined KC_CONF call :conf_value "%KC_CONF%" http-enabled HTTP_ENABLED
+if defined MGMT_PORT set "MGMT_PORT_USED=%MGMT_PORT%"
+if defined HTTPS_PORT set "HTTPS_PORT_USED=%HTTPS_PORT%"
+if defined HTTP_PORT set "HTTP_PORT_USED=%HTTP_PORT%"
+if defined ENABLE_HTTP set "HTTP_ENABLED=true"
+
+rem Clashes are checked when this script sets a port; those of the /conf file alone are its own.
+if not defined MGMT_PORT if not defined HTTPS_PORT if not defined HTTP_PORT if not defined ENABLE_HTTP goto :ports_checked
+if "%MGMT_PORT_USED%"=="%HTTPS_PORT_USED%" call :fail "The HTTPS port and the management port would both be %HTTPS_PORT_USED%: give them different ports." & exit /b 1
+if /i not "%HTTP_ENABLED%"=="true" goto :ports_checked
+if "%HTTP_PORT_USED%"=="%HTTPS_PORT_USED%" call :fail "The HTTP port and the HTTPS port would both be %HTTP_PORT_USED%: give them different ports." & exit /b 1
+if "%HTTP_PORT_USED%"=="%MGMT_PORT_USED%" call :fail "The HTTP port and the management port would both be %HTTP_PORT_USED%: give them different ports." & exit /b 1
+:ports_checked
+
+if defined FIREWALL_HTTPS call :is_port "%HTTPS_PORT_USED%" || (call :fail "Cannot open the HTTPS port: https-port in %KC_CONF% is not a port number." & exit /b 1)
+if defined FIREWALL_MGMT call :is_port "%MGMT_PORT_USED%" || (call :fail "Cannot open the management port: http-management-port in %KC_CONF% is not a port number." & exit /b 1)
+if not defined FIREWALL_HTTP goto :firewall_checked
+if /i not "%HTTP_ENABLED%"=="true" call :fail "/firewall-http needs /http-enabled, or a /conf file that sets http-enabled=true: Keycloak does not listen on its HTTP port otherwise." & exit /b 1
+call :is_port "%HTTP_PORT_USED%" || (call :fail "Cannot open the HTTP port: http-port in %KC_CONF% is not a port number." & exit /b 1)
+:firewall_checked
+
+if not defined SERVER_HOSTNAME goto :hostname_checked
+if not "%SERVER_HOSTNAME%"=="%SERVER_HOSTNAME: =%" call :fail "/hostname takes a hostname or URL, without spaces." & exit /b 1
+call :check_conf_unset hostname /hostname || exit /b 1
+:hostname_checked
+if defined ENABLE_HTTP call :check_conf_unset http-enabled /http-enabled || exit /b 1
+if not defined PROXY_HEADERS goto :proxy_headers_checked
+if /i "%PROXY_HEADERS%"=="forwarded" set "PROXY_HEADERS=forwarded" & goto :proxy_headers_valid
+if /i "%PROXY_HEADERS%"=="xforwarded" set "PROXY_HEADERS=xforwarded" & goto :proxy_headers_valid
+call :fail "/proxy-headers takes forwarded or xforwarded, not %PROXY_HEADERS%." & exit /b 1
+:proxy_headers_valid
+call :check_conf_unset proxy-headers /proxy-headers || exit /b 1
+:proxy_headers_checked
+
+rem Java heap in MB, given to service.bat as JvmMs and JvmMx; kc.bat's -Xms64m -Xmx512m by default.
+if defined HEAP_MIN call :is_size "%HEAP_MIN%" || (call :fail "/heap-min takes a size in MB, from 1 to 999999, not %HEAP_MIN%." & exit /b 1)
+set "HEAP_MIN_GIVEN="
+if defined HEAP_MIN set "HEAP_MIN_GIVEN=1"
+set "HEAP_MAX_GIVEN="
+if defined HEAP_MAX set "HEAP_MAX_GIVEN=1"
+if defined HEAP_MAX call :is_size "%HEAP_MAX%" || (call :fail "/heap-max takes a size in MB, from 1 to 999999, not %HEAP_MAX%." & exit /b 1)
+if not defined HEAP_MAX set "HEAP_MAX=512"
+if not defined HEAP_MIN set "HEAP_MIN=64"
+rem A /heap-max under the default minimum lowers the minimum with it, and a /heap-min over the
+rem default maximum raises the maximum: only two given sizes can contradict each other.
+if %HEAP_MIN% GTR %HEAP_MAX% if not "%HEAP_MIN_GIVEN%"=="1" set "HEAP_MIN=%HEAP_MAX%"
+if %HEAP_MIN% GTR %HEAP_MAX% if not "%HEAP_MAX_GIVEN%"=="1" set "HEAP_MAX=%HEAP_MIN%"
+if %HEAP_MIN% GTR %HEAP_MAX% call :fail "The minimum heap, %HEAP_MIN% MB, is larger than the maximum, %HEAP_MAX% MB." & exit /b 1
+
+if not defined STARTUP set "STARTUP=auto"
+if /i "%STARTUP%"=="auto" set "STARTUP=auto" & goto :startup_checked
+if /i "%STARTUP%"=="delayed" set "STARTUP=delayed" & goto :startup_checked
+if /i "%STARTUP%"=="manual" set "STARTUP=manual" & goto :startup_checked
+call :fail "/startup takes auto, delayed or manual, not %STARTUP%." & exit /b 1
+:startup_checked
+
+rem --- Prerequisites ----------------------------------------------------------
+set "SERVICE_BAT=%SCRIPT_DIR%service.bat"
+if not exist "%SERVICE_BAT%" call :fail "service.bat is missing: keep it next to %SCRIPT_NAME%." & exit /b 1
+rem fltmc needs an elevated prompt, and unlike 'net session' works without the Server service.
+fltmc >nul 2>&1
+if errorlevel 1 call :fail "Run this script from a command prompt opened as Administrator." & exit /b 1
+
+rem A 32-bit cmd.exe would see the wrong Program Files and System32.
+if defined PROCESSOR_ARCHITEW6432 call :fail "Run this script from the 64-bit cmd.exe." & exit /b 1
+set "PROCRUN_ARCH="
+set "JAVA_ARCH="
+if /i "%PROCESSOR_ARCHITECTURE%"=="AMD64" set "PROCRUN_ARCH=amd64" & set "JAVA_ARCH=x86_64"
+if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "PROCRUN_ARCH=arm64" & set "JAVA_ARCH=aarch64"
+if not defined PROCRUN_ARCH call :fail "Unsupported processor architecture: %PROCESSOR_ARCHITECTURE%" & exit /b 1
+
+sc query "%SERVICE_NAME%" >nul 2>&1
+if not errorlevel 1 call :fail "A service named %SERVICE_NAME% already exists. Remove it first with undeploy-keycloak-service.bat %SERVICE_NAME%" & exit /b 1
+
+call :check_java || exit /b 1
+
+rem --- Procrun ----------------------------------------------------------------
+set "WORK_DIR=%TEMP%\keycloak-service-install-%RANDOM%%RANDOM%"
+mkdir "%WORK_DIR%" || (call :fail "Cannot create %WORK_DIR%" & exit /b 1)
+if defined KC_KEYSTORE call :keystore_password || exit /b 1
+
+set "PROCRUN_ZIP_PATH=%SCRIPT_DIR%%PROCRUN_ZIP%"
+if exist "%PROCRUN_ZIP_PATH%" goto :procrun_zip_ready
+set "PROCRUN_ZIP_PATH=%WORK_DIR%\%PROCRUN_ZIP%"
+echo Downloading %PROCRUN_URL%
+call :download "%PROCRUN_URL%" "%PROCRUN_ZIP_PATH%" || (call :fail "Download failed. On an offline server, put %PROCRUN_ZIP% next to this script." & exit /b 1)
+:procrun_zip_ready
+call :hash_file "%PROCRUN_ZIP_PATH%" SHA512
+if /i not "%FILE_HASH%"=="%PROCRUN_SHA512%" call :fail "SHA-512 mismatch for %PROCRUN_ZIP_PATH%" & exit /b 1
+echo Procrun %PROCRUN_VERSION%: SHA-512 verified.
+
+call :unzip "%PROCRUN_ZIP_PATH%" "%WORK_DIR%\procrun" || (call :fail "Cannot unzip %PROCRUN_ZIP_PATH%" & exit /b 1)
+set "PROCRUN_SRV=%WORK_DIR%\procrun\%PROCRUN_ARCH%\prunsrv.exe"
+rem The service manager GUI is 32-bit on amd64, which is fine: it only edits the service's settings.
+set "PROCRUN_MGR=%WORK_DIR%\procrun\prunmgr.exe"
+if "%PROCRUN_ARCH%"=="arm64" set "PROCRUN_MGR=%WORK_DIR%\procrun\arm64\prunmgr.exe"
+if not exist "%PROCRUN_SRV%" call :fail "%PROCRUN_ZIP% has no %PROCRUN_ARCH%\prunsrv.exe" & exit /b 1
+
+rem --- Keycloak files ---------------------------------------------------------
+if not exist "%KC_ZIP%.sha1" goto :kc_zip_checked
+set "EXPECTED_SHA1="
+for /f "usebackq tokens=1" %%h in ("%KC_ZIP%.sha1") do if not defined EXPECTED_SHA1 set "EXPECTED_SHA1=%%h"
+call :hash_file "%KC_ZIP%" SHA1
+if /i not "%FILE_HASH%"=="%EXPECTED_SHA1%" call :fail "SHA-1 mismatch for %KC_ZIP%" & exit /b 1
+echo Keycloak zip: SHA-1 verified.
+:kc_zip_checked
+
+if not exist "%INSTALL_ROOT%" mkdir "%INSTALL_ROOT%" || (call :fail "Cannot create %INSTALL_ROOT%" & exit /b 1)
+rem Unzip next to the final folder, so that moving it into place is a rename.
+set "EXTRACT_DIR=%INSTALL_ROOT%\.extract-%RANDOM%%RANDOM%"
+echo Unzipping %KC_ZIP%
+call :unzip "%KC_ZIP%" "%EXTRACT_DIR%" || (call :fail "Cannot unzip %KC_ZIP%" & exit /b 1)
+
+rem The zip holds one keycloak-<version>\ folder; take the name from it, not from the zip's
+rem file name, which a browser may have changed into "keycloak-x.y.z (1).zip".
+set "KC_DIRNAME="
+for /d %%d in ("%EXTRACT_DIR%\keycloak-*") do set "KC_DIRNAME=%%~nxd"
+if not defined KC_DIRNAME call :fail "%KC_ZIP% does not hold a keycloak-VERSION folder." & exit /b 1
+if not exist "%EXTRACT_DIR%\%KC_DIRNAME%\bin\kc.bat" call :fail "%KC_ZIP% is not a Keycloak server distribution." & exit /b 1
+if not exist "%EXTRACT_DIR%\%KC_DIRNAME%\lib\quarkus-run.jar" call :fail "%KC_ZIP% is not a Keycloak server distribution." & exit /b 1
+set "KC_VERSION=%KC_DIRNAME:~9%"
+set "KC_HOME=%INSTALL_ROOT%\%KC_DIRNAME%"
+if exist "%KC_HOME%" call :fail "%KC_HOME% already exists; remove it or choose another INSTALL_ROOT." & exit /b 1
+
+move "%EXTRACT_DIR%\%KC_DIRNAME%" "%KC_HOME%" >nul || (call :fail "Cannot move Keycloak to %KC_HOME%" & exit /b 1)
+set "CREATED_HOME=1"
+rd /s /q "%EXTRACT_DIR%"
+set "EXTRACT_DIR="
+echo Keycloak %KC_VERSION% unzipped to %KC_HOME%
+
+rem --- Permissions ------------------------------------------------------------
+if not exist "%KC_HOME%\data\log" mkdir "%KC_HOME%\data\log"
+rem Nothing inherited: under a drive root, inherited rights would let any user replace the code
+rem the service runs. data\ holds the database, with its keys and secrets, and conf\ the
+rem passwords: only administrators and the service may read them.
+icacls "%KC_HOME%" /inheritance:r /grant:r "%SID_ADMINS%:(OI)(CI)F" "%SID_SYSTEM%:(OI)(CI)F" "%SID_SERVICE%:(OI)(CI)RX" "%SID_USERS%:(OI)(CI)RX" >nul || (call :fail "Cannot set permissions on %KC_HOME%" & exit /b 1)
+icacls "%KC_HOME%\data" /inheritance:r /grant:r "%SID_ADMINS%:(OI)(CI)F" "%SID_SYSTEM%:(OI)(CI)F" "%SID_SERVICE%:(OI)(CI)M" >nul || (call :fail "Cannot set permissions on %KC_HOME%\data" & exit /b 1)
+icacls "%KC_HOME%\conf" /inheritance:r /grant:r "%SID_ADMINS%:(OI)(CI)F" "%SID_SYSTEM%:(OI)(CI)F" "%SID_SERVICE%:(OI)(CI)RX" >nul || (call :fail "Cannot set permissions on %KC_HOME%\conf" & exit /b 1)
+
+rem --- Configuration ----------------------------------------------------------
+rem Copied after conf\ is restricted, so that the copy inherits its permissions: it may hold
+rem passwords. Copied before the build, which reads its build options.
+if not defined KC_CONF goto :conf_installed
+move /y "%KC_HOME%\conf\keycloak.conf" "%KC_HOME%\conf\keycloak.conf.orig" >nul || (call :fail "Cannot rename %KC_HOME%\conf\keycloak.conf" & exit /b 1)
+copy /y "%KC_CONF%" "%KC_HOME%\conf\keycloak.conf" >nul || (call :fail "Cannot copy %KC_CONF% into %KC_HOME%\conf" & exit /b 1)
+echo Configuration %KC_CONF% installed as conf\keycloak.conf
+:conf_installed
+
+rem Under the names of the zip's own keycloak.conf sample, and in conf\, whose restricted
+rem permissions protect the private key.
+if not defined KC_CERT goto :cert_installed
+set "CONF_FILE=%KC_HOME%\conf\keycloak.conf"
+copy /y "%KC_CERT%" "%KC_HOME%\conf\server.crt.pem" >nul || (call :fail "Cannot copy %KC_CERT% into %KC_HOME%\conf" & exit /b 1)
+copy /y "%KC_KEY%" "%KC_HOME%\conf\server.key.pem" >nul || (call :fail "Cannot copy %KC_KEY% into %KC_HOME%\conf" & exit /b 1)
+if not exist "%CONF_FILE%.orig" copy /y "%CONF_FILE%" "%CONF_FILE%.orig" >nul
+rem The blank line first, in case the file does not end with a line break.
+>>"%CONF_FILE%" echo.
+>>"%CONF_FILE%" echo # HTTPS certificate, added by deploy-keycloak-service.bat
+>>"%CONF_FILE%" echo https-certificate-file=${kc.home.dir}/conf/server.crt.pem
+>>"%CONF_FILE%" echo https-certificate-key-file=${kc.home.dir}/conf/server.key.pem
+if errorlevel 1 call :fail "Cannot update %CONF_FILE%" & exit /b 1
+echo HTTPS certificate installed as conf\server.crt.pem and conf\server.key.pem
+:cert_installed
+
+if not defined KC_KEYSTORE goto :keystore_installed
+set "CONF_FILE=%KC_HOME%\conf\keycloak.conf"
+copy /y "%KC_KEYSTORE%" "%KC_HOME%\conf\%KEYSTORE_NAME%" >nul || (call :fail "Cannot copy %KC_KEYSTORE% into %KC_HOME%\conf" & exit /b 1)
+if not exist "%CONF_FILE%.orig" copy /y "%CONF_FILE%" "%CONF_FILE%.orig" >nul
+>>"%CONF_FILE%" echo.
+>>"%CONF_FILE%" echo # HTTPS keystore, added by deploy-keycloak-service.bat
+>>"%CONF_FILE%" echo https-key-store-file=${kc.home.dir}/conf/%KEYSTORE_NAME%
+>>"%CONF_FILE%" echo https-key-store-type=%KEYSTORE_TYPE%
+rem The password lines, written by :keystore_password; type copies them byte for byte.
+type "%KEYSTORE_PASSWORD_LINE%" >>"%CONF_FILE%"
+if errorlevel 1 call :fail "Cannot update %CONF_FILE%" & exit /b 1
+del /q "%KEYSTORE_PASSWORD_LINE%"
+echo HTTPS keystore installed as conf\%KEYSTORE_NAME%
+:keystore_installed
+
+rem Keycloak adds every file of conf\truststores\ to the certificates it trusts, on top of
+rem truststore-paths: no keycloak.conf change is needed.
+if not exist "%KC_HOME%\conf\truststores" mkdir "%KC_HOME%\conf\truststores"
+for /l %%i in (1,1,%TRUSTSTORE_COUNT%) do call :install_truststore %%i || exit /b 1
+
+rem One PEM file holds every /client-ca certificate: https-trust-store-file takes a single file.
+rem Written before the build, which needs https-client-auth: it is a build option.
+if "%CLIENT_CA_COUNT%"=="0" goto :client_ca_installed
+set "CONF_FILE=%KC_HOME%\conf\keycloak.conf"
+set "CLIENT_CA_PEM=%KC_HOME%\conf\client-ca.pem"
+type nul >"%CLIENT_CA_PEM%" || (call :fail "Cannot create %CLIENT_CA_PEM%" & exit /b 1)
+for /l %%i in (1,1,%CLIENT_CA_COUNT%) do call :append_client_ca %%i || exit /b 1
+if not exist "%CONF_FILE%.orig" copy /y "%CONF_FILE%" "%CONF_FILE%.orig" >nul
+>>"%CONF_FILE%" echo.
+>>"%CONF_FILE%" echo # HTTPS client certificates (mutual TLS), added by deploy-keycloak-service.bat
+>>"%CONF_FILE%" echo https-trust-store-file=${kc.home.dir}/conf/client-ca.pem
+>>"%CONF_FILE%" echo https-client-auth=%CLIENT_AUTH%
+if errorlevel 1 call :fail "Cannot update %CONF_FILE%" & exit /b 1
+echo Client certificate CAs installed as conf\client-ca.pem, client authentication: %CLIENT_AUTH%
+:client_ca_installed
+
+if not defined MGMT_CLIENT_AUTH goto :mgmt_client_auth_installed
+set "CONF_FILE=%KC_HOME%\conf\keycloak.conf"
+if not exist "%CONF_FILE%.orig" copy /y "%CONF_FILE%" "%CONF_FILE%.orig" >nul
+>>"%CONF_FILE%" echo.
+>>"%CONF_FILE%" echo # Client authentication on the management interface, added by deploy-keycloak-service.bat
+>>"%CONF_FILE%" echo https-management-client-auth=%MGMT_CLIENT_AUTH%
+if errorlevel 1 call :fail "Cannot update %CONF_FILE%" & exit /b 1
+echo Management interface client authentication: %MGMT_CLIENT_AUTH%
+:mgmt_client_auth_installed
+
+rem A runtime option: it can be changed later in keycloak.conf without rebuilding.
+if not defined MGMT_PORT goto :mgmt_port_installed
+set "CONF_FILE=%KC_HOME%\conf\keycloak.conf"
+if not exist "%CONF_FILE%.orig" copy /y "%CONF_FILE%" "%CONF_FILE%.orig" >nul
+>>"%CONF_FILE%" echo.
+>>"%CONF_FILE%" echo # Management interface port, added by deploy-keycloak-service.bat
+>>"%CONF_FILE%" echo http-management-port=%MGMT_PORT%
+if errorlevel 1 call :fail "Cannot update %CONF_FILE%" & exit /b 1
+echo Management interface port: %MGMT_PORT%
+:mgmt_port_installed
+
+rem A runtime option too.
+if not defined HTTPS_PORT goto :https_port_installed
+set "CONF_FILE=%KC_HOME%\conf\keycloak.conf"
+if not exist "%CONF_FILE%.orig" copy /y "%CONF_FILE%" "%CONF_FILE%.orig" >nul
+>>"%CONF_FILE%" echo.
+>>"%CONF_FILE%" echo # HTTPS port, added by deploy-keycloak-service.bat
+>>"%CONF_FILE%" echo https-port=%HTTPS_PORT%
+if errorlevel 1 call :fail "Cannot update %CONF_FILE%" & exit /b 1
+echo HTTPS port: %HTTPS_PORT%
+:https_port_installed
+
+set "CONF_FILE=%KC_HOME%\conf\keycloak.conf"
+if defined SERVER_HOSTNAME call :append_conf "Hostname" "hostname=%SERVER_HOSTNAME%" || exit /b 1
+if defined ENABLE_HTTP call :append_conf "Plain HTTP" "http-enabled=true" || exit /b 1
+if defined HTTP_PORT call :append_conf "HTTP port" "http-port=%HTTP_PORT%" || exit /b 1
+if defined PROXY_HEADERS call :append_conf "Reverse proxy headers" "proxy-headers=%PROXY_HEADERS%" || exit /b 1
+
+rem --- Service: Keycloak's bin\service.bat, as Tomcat's ------------------------------------
+rem Procrun goes into bin\ under service.bat's default names, with its licence and notice, which the
+rem Apache License asks to travel with the binaries.
+copy /y "%PROCRUN_SRV%" "%KC_HOME%\bin\keycloak.exe" >nul || (call :fail "Cannot copy prunsrv.exe into %KC_HOME%\bin" & exit /b 1)
+copy /y "%PROCRUN_MGR%" "%KC_HOME%\bin\keycloakw.exe" >nul || (call :fail "Cannot copy prunmgr.exe into %KC_HOME%\bin" & exit /b 1)
+copy /y "%WORK_DIR%\procrun\LICENSE.txt" "%KC_HOME%\bin\commons-daemon-LICENSE.txt" >nul
+copy /y "%WORK_DIR%\procrun\NOTICE.txt" "%KC_HOME%\bin\commons-daemon-NOTICE.txt" >nul
+copy /y "%SERVICE_BAT%" "%KC_HOME%\bin\service.bat" >nul || (call :fail "Cannot copy service.bat into %KC_HOME%\bin" & exit /b 1)
+call :install_service || (call :fail "bin\service.bat could not install the service %SERVICE_NAME%." & exit /b 1)
+rem Where service.bat left the executables: renamed after the service unless it is Keycloak.
+set "PRUNSRV=%KC_HOME%\bin\keycloak.exe"
+set "PRUNMGR=%KC_HOME%\bin\keycloakw.exe"
+if /i not "%SERVICE_NAME%"=="Keycloak" set "PRUNSRV=%KC_HOME%\bin\%SERVICE_NAME%.exe" & set "PRUNMGR=%KC_HOME%\bin\%SERVICE_NAME%w.exe"
+set "CREATED_HOME="
+call :cleanup
+set "LOG_DIR=%KC_HOME%\data\log"
+
+rem The service is installed by now: a rule that cannot be made is reported, not rolled back.
+if defined FIREWALL_HTTPS call :open_firewall "Keycloak %SERVICE_NAME% HTTPS" %HTTPS_PORT_USED%
+if defined FIREWALL_MGMT call :open_firewall "Keycloak %SERVICE_NAME% management" %MGMT_PORT_USED%
+if defined FIREWALL_HTTP call :open_firewall "Keycloak %SERVICE_NAME% HTTP" %HTTP_PORT_USED%
+if defined RECOVERY call :set_recovery
+
+echo.
+echo Service %SERVICE_NAME% installed: Keycloak %KC_VERSION% in %KC_HOME%
+if "%STARTUP%"=="auto" echo It starts automatically with Windows.
+if "%STARTUP%"=="delayed" echo It starts automatically with Windows, after the other automatic services.
+if "%STARTUP%"=="manual" echo It starts only when started by hand: sc start %SERVICE_NAME%
+if not defined START_SERVICE goto :report_not_started
+
+call :start_service
+if errorlevel 3 goto :report_still_starting
+if errorlevel 1 goto :report_start_failed
+echo Keycloak is running. If it has no administrator yet, stop the service, then create one:
+echo   sc stop %SERVICE_NAME%
+echo   "%KC_HOME%\bin\kc.bat" bootstrap-admin user --optimized
+echo   sc start %SERVICE_NAME%
+call :report_paths
+exit /b 0
+
+:report_still_starting
+echo WARNING: the service is running, but Keycloak has not logged that it started after
+echo %START_TIMEOUT% seconds. Check the logs below.
+call :report_paths
+exit /b 0
+
+:report_start_failed
+echo.
+echo ERROR: Keycloak stopped while starting. Last lines of its logs: 1>&2
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-ChildItem -Path '%LOG_DIR%\%SERVICE_NAME%-std*.log' | ForEach-Object { '--- ' + $_.Name; Get-Content -Tail 15 -LiteralPath $_.FullName }" 1>&2
+echo. 1>&2
+if defined KC_CONF echo Fix "%KC_HOME%\conf\keycloak.conf", copied from %KC_CONF%. If you change a 1>&2
+if defined KC_CONF echo build option, run "%KC_HOME%\bin\kc.bat" build. Then: sc start %SERVICE_NAME% 1>&2
+if defined KC_CONF goto :report_start_failed_paths
+echo With the keycloak.conf from the zip this is expected: a production Keycloak needs at least 1>&2
+echo a hostname and HTTPS. Follow these steps, then start the service again. 1>&2
+call :report_steps
+:report_start_failed_paths
+call :report_paths
+exit /b 3
+
+:report_not_started
+echo It is not started yet. Before starting it:
+call :report_steps
+call :report_paths
+exit /b 0
+
+:report_steps
+echo.
+echo   1. Configure "%KC_HOME%\conf\keycloak.conf": at least hostname and HTTPS
+echo      (https-certificate-file and https-certificate-key-file), and the database (db, db-url,
+echo      db-username, db-password). Without a db option, Keycloak uses a local H2 database,
+echo      which is not meant for production.
+echo   2. If you changed a build option (db, features, health-enabled, metrics-enabled...), rebuild:
+echo        "%KC_HOME%\bin\kc.bat" build
+echo   3. Create the first administrator; it asks for the password:
+echo        "%KC_HOME%\bin\kc.bat" bootstrap-admin user --optimized
+echo   4. Start the service:   sc start %SERVICE_NAME%
+exit /b 0
+
+:report_paths
+echo.
+echo Logs: "%LOG_DIR%"  (procrun.*.log, %SERVICE_NAME%-stdout.*.log, %SERVICE_NAME%-stderr.*.log)
+echo Settings (heap, JVM options, account): "%PRUNMGR%"
+echo Service commands, as with Tomcat: "%KC_HOME%\bin\service.bat" install^|remove %SERVICE_NAME%
+exit /b 0
+
+
+rem --- Subroutines -------------------------------------------------------------
+
+:usage
+echo Deploys Keycloak from its zip as a Windows service run by Apache Commons Daemon procrun.
+echo.
+echo Usage, as Administrator:
+echo   %SCRIPT_NAME% [/conf FILE] [/cert FILE /key FILE] [/keystore FILE]
+echo       [/truststore FILE]... [/client-ca FILE]... [/client-auth MODE]
+echo       [/management-client-auth MODE] [/management-port PORT] [/https-port PORT]
+echo       [/firewall] [/firewall-management] [/firewall-http] [/hostname NAME]
+echo       [/http-enabled] [/http-port PORT] [/proxy-headers MODE] [/java-home DIR]
+echo       [/heap-min MB] [/heap-max MB] [/startup MODE] [/recovery] [/nostart]
+echo       KEYCLOAK_ZIP [INSTALL_ROOT] [SERVICE_NAME]
+echo.
+echo   /conf FILE    keycloak.conf to install in place of the zip's, before 'kc.bat build'
+echo   /cert FILE    HTTPS certificate, or certificate chain, in PEM format
+echo   /key FILE     its private key, in PEM format; /cert and /key go together
+echo   /keystore FILE  HTTPS keystore instead of /cert and /key: .p12, .pfx or .jks. Its password
+echo                 comes from KC_HTTPS_KEY_STORE_PASSWORD if set, else from a prompt.
+echo   /truststore FILE  PEM certificate(s) to trust for outgoing connections; repeatable
+echo   /client-ca FILE  PEM certificate(s) of the CAs of accepted HTTPS client certificates
+echo                 (mutual TLS); repeatable
+echo   /client-auth MODE  request (default with /client-ca) or required
+echo   /management-client-auth MODE  none, request or required on the management interface;
+echo                 inherited from /client-auth if not given
+echo   /management-port PORT  port of the management interface (default: 9000)
+echo   /https-port PORT  HTTPS port (default: 8443)
+echo   /firewall     opens the HTTPS port in Windows Firewall, for Keycloak only
+echo   /firewall-management  opens the management port the same way
+echo   /firewall-http  opens the HTTP port the same way; needs /http-enabled, or
+echo                 http-enabled=true in /conf
+echo   /hostname NAME  hostname, or URL, at which Keycloak is reached
+echo   /http-enabled  enables plain HTTP, for instance behind a reverse proxy
+echo   /http-port PORT  HTTP port (default: 8080)
+echo   /proxy-headers MODE  forwarded or xforwarded, as sent by the reverse proxy
+echo   /java-home DIR  Java to use, instead of JAVA_HOME
+echo   /heap-min MB, /heap-max MB  Java heap sizes (defaults: 64 and 512)
+echo   /startup MODE  auto (default), delayed or manual
+echo   /recovery     Windows restarts the service when it fails
+echo   /nostart      install the service without starting it (it is started by default)
+echo   KEYCLOAK_ZIP  keycloak-^<version^>.zip from https://www.keycloak.org/downloads
+echo   INSTALL_ROOT  folder that receives keycloak-^<version^> (default: %ProgramFiles%\Keycloak)
+echo   SERVICE_NAME  service name, without spaces (default: Keycloak)
+echo.
+echo Requires JAVA_HOME set to a 64-bit Java %MIN_JAVA_VERSION% or later.
+exit /b 1
+
+rem Checks that file %1, given with option %2, exists and holds the PEM marker %3 of a %~4.
+:check_pem
+if not exist "%~1" call :fail "%~2 file not found: %~1" & exit /b 1
+if exist "%~1\" call :fail "%~2 needs a file, not a folder: %~1" & exit /b 1
+findstr /c:%3 "%~1" >nul
+if errorlevel 1 call :fail "%~1 is not a %~4 in PEM format, given with %~2." & exit /b 1
+exit /b 0
+
+rem Checks port %1, given with option %2: a port number, and not already set as option %3 in
+rem the /conf file.
+:check_port
+call :is_port "%~1" || (call :fail "%~2 takes a port number from 1 to 65535, not %~1." & exit /b 1)
+if not defined KC_CONF exit /b 0
+findstr /r /i /c:"^ *%~3 *=" "%KC_CONF%" >nul
+if not errorlevel 1 call :fail "%KC_CONF% already sets %~3: remove that line, or leave out %~2." & exit /b 1
+exit /b 0
+
+rem Runs 'bin\service.bat install' with this script's choices, given the way Tomcat's
+rem service.bat takes them: environment variables. JRE_HOME is cleared, as service.bat would
+rem prefer it to the JAVA_HOME this script checked.
+:install_service
+setlocal
+set "KEYCLOAK_HOME=%KC_HOME%"
+set "JRE_HOME="
+set "SERVICE_STARTUP_MODE=%STARTUP%"
+set "JvmMs=%HEAP_MIN%"
+set "JvmMx=%HEAP_MAX%"
+set "RENAME_ARG="
+if /i not "%SERVICE_NAME%"=="Keycloak" set "RENAME_ARG=--rename"
+call "%KC_HOME%\bin\service.bat" install %SERVICE_NAME% %RENAME_ARG%
+exit /b %errorlevel%
+
+rem Fails if the /conf file already sets option %1, which option %2 of this script sets.
+:check_conf_unset
+if not defined KC_CONF exit /b 0
+findstr /r /i /c:"^ *%~1 *=" "%KC_CONF%" >nul
+if not errorlevel 1 call :fail "%KC_CONF% already sets %~1: remove that line, or leave out %~2." & exit /b 1
+exit /b 0
+
+rem Appends line %2 to CONF_FILE, under the comment %1, keeping the zip's keycloak.conf as .orig.
+:append_conf
+if not exist "%CONF_FILE%.orig" copy /y "%CONF_FILE%" "%CONF_FILE%.orig" >nul
+>>"%CONF_FILE%" echo.
+>>"%CONF_FILE%" echo # %~1, added by deploy-keycloak-service.bat
+>>"%CONF_FILE%" echo %~2
+if errorlevel 1 call :fail "Cannot update %CONF_FILE%" & exit /b 1
+exit /b 0
+
+rem Returns 0 if %1 is a size in MB from 1 to 999999, else 1, silently.
+:is_size
+echo %~1| findstr /r /x "[1-9][0-9]*" >nul
+if errorlevel 1 exit /b 1
+set "SIZE_TO_CHECK=%~1"
+if not "%SIZE_TO_CHECK:~6%"=="" exit /b 1
+exit /b 0
+
+rem Makes Windows restart the service when it fails: when its process dies, or when Keycloak
+rem exits with an error, which procrun reports as a service-specific error (hence failureflag).
+rem The failure count resets after a day; a clean stop is no failure. sc output is localized,
+rem so only its exit codes are read.
+:set_recovery
+sc failure "%SERVICE_NAME%" reset= 86400 actions= restart/60000/restart/60000/restart/300000 >nul
+if errorlevel 1 echo WARNING: could not set the recovery actions of %SERVICE_NAME%. 1>&2
+if errorlevel 1 exit /b 1
+sc failureflag "%SERVICE_NAME%" 1 >nul
+if errorlevel 1 echo WARNING: could not make %SERVICE_NAME% restart when Keycloak exits with an error. 1>&2
+if errorlevel 1 exit /b 1
+echo Recovery: Windows restarts %SERVICE_NAME% 1 minute after each of its first two failures of the day, then 5 minutes after each further one.
+exit /b 0
+
+rem Service names become file names, bin\<name>.exe, and unquoted arguments: letters, digits, dots,
+rem dashes and underscores only, and not the name of a bin\ script that the .exe would shadow.
+:check_service_name
+set SERVICE_NAME | findstr /r /x /c:"SERVICE_NAME=[A-Za-z0-9_.-][A-Za-z0-9_.-]*" >nul
+if errorlevel 1 call :fail "The service name may hold letters, digits, dots, dashes and underscores only." & exit /b 1
+for %%n in (kc kcadm kcreg service) do if /i "%SERVICE_NAME%"=="%%n" call :fail "The service name %SERVICE_NAME% would shadow bin\%%n.bat: choose another." & exit /b 1
+exit /b 0
+
+rem Returns 0 if %1 is a port number from 1 to 65535, else 1, silently. Digits only, no leading
+rem zero, at most 5 digits: only then can the range test compare numbers.
+:is_port
+echo %~1| findstr /r /x "[1-9][0-9]*" >nul
+if errorlevel 1 exit /b 1
+set "PORT_TO_CHECK=%~1"
+if not "%PORT_TO_CHECK:~5%"=="" exit /b 1
+if %PORT_TO_CHECK% GTR 65535 exit /b 1
+exit /b 0
+
+rem Sets variable %3 to the value of option %2 in keycloak.conf file %1, if the file sets it, the
+rem last time, as Keycloak reads it; spaces removed. Leaves %3 alone otherwise.
+:conf_value
+for /f "tokens=1,* delims==" %%a in ('findstr /r /i /c:"^ *%~2 *=" "%~1"') do set "%~3=%%b"
+call set "CONF_VALUE=%%%~3%%"
+set "%~3=%CONF_VALUE: =%"
+exit /b 0
+
+rem Creates the inbound firewall rule %1 for TCP port %2, for the service's program only,
+rem replacing a rule of that name left by an earlier install. netsh's output is localized, so
+rem only its exit code is read.
+:open_firewall
+netsh advfirewall firewall delete rule name="%~1" >nul 2>&1
+netsh advfirewall firewall add rule name="%~1" dir=in action=allow protocol=TCP localport=%~2 program="%PRUNSRV%" enable=yes profile=any >nul
+if errorlevel 1 echo WARNING: could not create the firewall rule %~1 for port %~2. 1>&2
+if errorlevel 1 exit /b 1
+echo Firewall: port %~2 open for Keycloak (rule: %~1)
+exit /b 0
+
+rem Records /truststore file %1 as TRUSTSTORE_1, TRUSTSTORE_2...: one variable each, so that
+rem paths with spaces or parentheses need no quoting rules.
+:add_truststore
+set /a "TRUSTSTORE_COUNT+=1"
+set "TRUSTSTORE_%TRUSTSTORE_COUNT%=%~1"
+exit /b 0
+
+rem Checks /truststore file number %1.
+:check_truststore
+call set "TRUSTSTORE_FILE=%%TRUSTSTORE_%~1%%"
+call :check_certificates "%TRUSTSTORE_FILE%" /truststore
+exit /b %errorlevel%
+
+rem Checks that file %1, given with option %2, holds PEM certificates. Keycloak also reads
+rem PKCS12 truststores, but silently skips one that has a password, as keytool always makes them.
+:check_certificates
+for %%f in ("%~1") do set "CERT_FILE_EXT=%%~xf"
+set "CERT_FILE_IS_STORE="
+for %%x in (.p12 .pfx .pkcs12 .jks) do if /i "%CERT_FILE_EXT%"=="%%x" set "CERT_FILE_IS_STORE=1"
+if not defined CERT_FILE_IS_STORE goto :check_certificates_pem
+call :fail "%~1 is a keystore; %~2 takes its certificates in PEM format."
+echo Export each with: keytool -exportcert -rfc -alias ALIAS -keystore FILE -file CA.pem 1>&2
+exit /b 1
+:check_certificates_pem
+call :check_pem "%~1" %2 "BEGIN CERTIFICATE" "certificate" && exit /b 0
+echo A DER certificate converts to PEM with: certutil -encode CA.cer CA.pem 1>&2
+exit /b 1
+
+rem Records /client-ca file %1 as CLIENT_CA_1, CLIENT_CA_2..., as :add_truststore does.
+:add_client_ca
+set /a "CLIENT_CA_COUNT+=1"
+set "CLIENT_CA_%CLIENT_CA_COUNT%=%~1"
+exit /b 0
+
+rem Checks /client-ca file number %1.
+:check_client_ca
+call set "CLIENT_CA_FILE=%%CLIENT_CA_%~1%%"
+call :check_certificates "%CLIENT_CA_FILE%" /client-ca
+exit /b %errorlevel%
+
+rem Appends /client-ca file number %1 to CLIENT_CA_PEM, then a line break, in case the file
+rem does not end with one: PEM blocks must start on their own line.
+:append_client_ca
+call set "CLIENT_CA_FILE=%%CLIENT_CA_%~1%%"
+type "%CLIENT_CA_FILE%" >>"%CLIENT_CA_PEM%" || (call :fail "Cannot copy %CLIENT_CA_FILE% into %CLIENT_CA_PEM%" & exit /b 1)
+>>"%CLIENT_CA_PEM%" echo.
+exit /b 0
+
+rem Copies /truststore file number %1 into conf\truststores\, under its own name.
+:install_truststore
+call set "TRUSTSTORE_FILE=%%TRUSTSTORE_%~1%%"
+for %%f in ("%TRUSTSTORE_FILE%") do set "TRUSTSTORE_NAME=%%~nxf"
+if exist "%KC_HOME%\conf\truststores\%TRUSTSTORE_NAME%" call :fail "Two /truststore files are named %TRUSTSTORE_NAME%: rename one." & exit /b 1
+copy /y "%TRUSTSTORE_FILE%" "%KC_HOME%\conf\truststores\%TRUSTSTORE_NAME%" >nul || (call :fail "Cannot copy %TRUSTSTORE_FILE% into %KC_HOME%\conf\truststores" & exit /b 1)
+echo Trusted certificate installed: conf\truststores\%TRUSTSTORE_NAME%
+exit /b 0
+
+rem Gets the keystore password (KC_HTTPS_KEY_STORE_PASSWORD, else a hidden prompt), checks that it
+rem opens the keystore with keytool, and writes the main and management password lines into the
+rem work folder. PowerShell does it all: the password never meets cmd's parsing or a command line.
+rem Keycloak reads the value twice, so \ is doubled and $ quadrupled; a \ before a $ and edge
+rem spaces cannot be written, and are refused. See README.md, "Details and limits".
+rem keytool runs with -nowarn, and its stderr is not fatal: Windows PowerShell 5.1 makes it errors.
+:keystore_password
+set "KEYTOOL=%JAVA_HOME%\bin\keytool.exe"
+if not exist "%KEYTOOL%" call :fail "No %KEYTOOL%: it is needed to check the keystore password." & exit /b 1
+set "KEYSTORE_PASSWORD_LINE=%WORK_DIR%\keystore-password.conf"
+set "KC_INSTALL_KEYTOOL=%KEYTOOL%"
+set "KC_INSTALL_KEYSTORE=%KC_KEYSTORE%"
+set "KC_INSTALL_KEYSTORE_TYPE=%KEYSTORE_TYPE%"
+set "KC_INSTALL_OUTPUT=%KEYSTORE_PASSWORD_LINE%"
+set "PS_READ=$p = $env:KC_HTTPS_KEY_STORE_PASSWORD; if (-not $p) { $s = Read-Host -AsSecureString -Prompt 'Password of the keystore'; $p = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)) }; if (-not $p) { exit 2 };"
+set "PS_CHECK=if ($p.Contains('\$')) { exit 3 }; if ($p -ne $p.Trim()) { exit 5 }; $env:KC_INSTALL_STOREPASS = $p; $ErrorActionPreference = 'Continue'; & $env:KC_INSTALL_KEYTOOL -list -nowarn -keystore $env:KC_INSTALL_KEYSTORE -storetype $env:KC_INSTALL_KEYSTORE_TYPE -storepass:env KC_INSTALL_STOREPASS *> $null; $code = $LASTEXITCODE; $ErrorActionPreference = 'Stop'; if ($code -ne 0) { exit 4 };"
+set "PS_WRITE=$e = $p.Replace('\', '\\').Replace('$', '$$$$'); $n = [Environment]::NewLine; [IO.File]::WriteAllText($env:KC_INSTALL_OUTPUT, 'https-key-store-password=' + $e + $n + 'https-management-key-store-password=' + $e + $n, (New-Object Text.UTF8Encoding $false)); exit 0"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference = 'Stop'; %PS_READ% %PS_CHECK% %PS_WRITE%"
+set "KEYSTORE_CHECK=%errorlevel%"
+set "KC_INSTALL_KEYTOOL="
+set "KC_INSTALL_KEYSTORE="
+set "KC_INSTALL_KEYSTORE_TYPE="
+set "KC_INSTALL_OUTPUT="
+if "%KEYSTORE_CHECK%"=="0" echo Keystore password checked: it opens %KC_KEYSTORE%.
+if "%KEYSTORE_CHECK%"=="0" exit /b 0
+if "%KEYSTORE_CHECK%"=="2" call :fail "No keystore password given." & exit /b 1
+if "%KEYSTORE_CHECK%"=="3" call :fail "The keystore password holds a backslash just before a dollar sign, which Keycloak cannot read back from keycloak.conf. Change it, with: keytool -storepasswd -keystore FILE" & exit /b 1
+if "%KEYSTORE_CHECK%"=="5" call :fail "The keystore password starts or ends with a space, which Keycloak drops when reading keycloak.conf. Change it, with: keytool -storepasswd -keystore FILE" & exit /b 1
+if "%KEYSTORE_CHECK%"=="4" call :fail "keytool cannot open %KC_KEYSTORE% as %KEYSTORE_TYPE% with that password." & exit /b 1
+call :fail "Could not read the keystore password. Without a console, set KC_HTTPS_KEY_STORE_PASSWORD." & exit /b 1
+
+rem Starts the service, then waits for Keycloak: procrun reports the service running as soon as
+rem the JVM is up, while Keycloak takes several seconds more and may still fail, for instance on
+rem missing configuration, and stop the service.
+rem Returns 0 once Keycloak logged that it started, 1 if the service did not start or stopped,
+rem 3 if it is still running without that log line after START_TIMEOUT seconds.
+:start_service
+echo Starting service %SERVICE_NAME%...
+"%PRUNSRV%" //ES//%SERVICE_NAME%
+if errorlevel 1 exit /b 1
+set /a "WAIT_LEFT=START_TIMEOUT"
+:start_service_wait
+rem ping waits about 2 seconds; 'timeout' fails when the script's input is redirected.
+ping -n 3 127.0.0.1 >nul
+findstr /m /c:") started in " "%LOG_DIR%\%SERVICE_NAME%-stdout.*.log" >nul 2>&1
+if not errorlevel 1 exit /b 0
+rem sc translates its labels, not its state names; STOPPED never appears for a running service.
+sc query "%SERVICE_NAME%" | "%SystemRoot%\System32\find.exe" "STOPPED" >nul
+if not errorlevel 1 exit /b 1
+set /a "WAIT_LEFT-=2"
+if %WAIT_LEFT% GTR 0 goto :start_service_wait
+exit /b 3
+
+rem Checks that JAVA_HOME holds a Java the service can load: version and architecture
+rem from its 'release' file, and the server jvm.dll that procrun loads.
+:check_java
+if not defined JAVA_HOME call :fail "JAVA_HOME is not set. Set it to a 64-bit Java %MIN_JAVA_VERSION% or later." & exit /b 1
+set "JAVA_HOME=%JAVA_HOME:"=%"
+if "%JAVA_HOME:~-1%"=="\" set "JAVA_HOME=%JAVA_HOME:~0,-1%"
+if not exist "%JAVA_HOME%\bin\server\jvm.dll" call :fail "No %JAVA_HOME%\bin\server\jvm.dll: JAVA_HOME must point to a Java %MIN_JAVA_VERSION%+ JDK or JRE." & exit /b 1
+if not exist "%JAVA_HOME%\release" call :fail "No %JAVA_HOME%\release file: cannot tell the Java version." & exit /b 1
+set "JAVA_VERSION="
+set "JAVA_MAJOR="
+set "JAVA_OS_ARCH="
+for /f "tokens=1,* delims==" %%k in ('findstr /b /c:"JAVA_VERSION=" /c:"OS_ARCH=" "%JAVA_HOME%\release"') do (
+    if "%%k"=="JAVA_VERSION" set "JAVA_VERSION=%%~l"
+    if "%%k"=="OS_ARCH" set "JAVA_OS_ARCH=%%~l"
+)
+for /f "tokens=1 delims=." %%m in ("%JAVA_VERSION%") do set "JAVA_MAJOR=%%m"
+if not defined JAVA_MAJOR call :fail "Cannot read the Java version from %JAVA_HOME%\release" & exit /b 1
+if %JAVA_MAJOR% LSS %MIN_JAVA_VERSION% call :fail "Java %JAVA_VERSION% found in %JAVA_HOME%; Keycloak needs Java %MIN_JAVA_VERSION% or later." & exit /b 1
+rem Vendors spell the architecture either way; skip the check if the release file omits it.
+if /i "%JAVA_OS_ARCH%"=="amd64" set "JAVA_OS_ARCH=x86_64"
+if /i "%JAVA_OS_ARCH%"=="arm64" set "JAVA_OS_ARCH=aarch64"
+if not defined JAVA_OS_ARCH set "JAVA_OS_ARCH=%JAVA_ARCH%"
+if /i not "%JAVA_OS_ARCH%"=="%JAVA_ARCH%" call :fail "The Java in %JAVA_HOME% is %JAVA_OS_ARCH%; this %PROCESSOR_ARCHITECTURE% Windows needs a %JAVA_ARCH% Java." & exit /b 1
+echo Java %JAVA_VERSION% (%JAVA_OS_ARCH%) in %JAVA_HOME%
+exit /b 0
+
+rem Downloads %1 to %2, with curl.exe when Windows has it, PowerShell otherwise.
+:download
+where curl.exe >nul 2>&1
+if errorlevel 1 goto :download_powershell
+curl.exe -fsSL --retry 3 -o "%~2" "%~1"
+exit /b %errorlevel%
+:download_powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing -Uri '%~1' -OutFile '%~2'"
+exit /b %errorlevel%
+
+rem Unzips %1 into folder %2, with tar.exe when Windows has it, PowerShell otherwise.
+:unzip
+if not exist "%~2" mkdir "%~2" || exit /b 1
+rem Windows' own tar, which reads zip files: a GNU tar earlier in PATH (Git, Cygwin) does not.
+if not exist "%SystemRoot%\System32\tar.exe" goto :unzip_powershell
+"%SystemRoot%\System32\tar.exe" -xf "%~1" -C "%~2"
+exit /b %errorlevel%
+:unzip_powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ProgressPreference='SilentlyContinue'; Expand-Archive -LiteralPath '%~1' -DestinationPath '%~2'"
+exit /b %errorlevel%
+
+rem Sets FILE_HASH to the %2 hash (SHA1, SHA512) of file %1, as lowercase hex without spaces.
+rem certutil prints a localized title, then the hash, then a localized status line.
+:hash_file
+set "FILE_HASH="
+for /f "skip=1 delims=" %%h in ('certutil -hashfile "%~1" %2') do if not defined FILE_HASH set "FILE_HASH=%%h"
+if defined FILE_HASH set "FILE_HASH=%FILE_HASH: =%"
+exit /b 0
+
+rem Prints the error, removes this run's temporary folders, and the Keycloak folder this run
+rem created if no service uses it yet. The caller then exits.
+:fail
+echo.
+rem Messages must not hold redirection or pipe characters, nor quotes: echo would parse them.
+echo ERROR: %~1 1>&2
+call :cleanup
+if not defined CREATED_HOME exit /b 1
+echo Removing %KC_HOME% 1>&2
+rd /s /q "%KC_HOME%"
+exit /b 1
+
+:cleanup
+if defined WORK_DIR if exist "%WORK_DIR%" rd /s /q "%WORK_DIR%"
+if defined EXTRACT_DIR if exist "%EXTRACT_DIR%" rd /s /q "%EXTRACT_DIR%"
+exit /b 0

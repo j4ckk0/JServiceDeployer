@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="scripts/generate-help.py">
+<title>KeycloakAsAService - help</title>
+<style>
+:root {
+  --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --soft: #f6f8fa;
+  --accent: #0b5cad; --code-bg: #f3f4f6; --nav-bg: #f8fafc;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1419; --fg: #e6e8eb; --muted: #9aa4af; --line: #2d353e; --soft: #161c23;
+    --accent: #6cb6ff; --code-bg: #1b222b; --nav-bg: #121820;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 1rem; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.layout { display: grid; grid-template-columns: 17rem minmax(0, 1fr); min-height: 100vh; }
+nav {
+  position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 1.5rem 1rem;
+  background: var(--nav-bg); border-right: 1px solid var(--line); font-size: 0.9rem;
+}
+nav .project { font-weight: 650; font-size: 1rem; margin: 0 0 1rem; }
+nav ol { list-style: none; margin: 0; padding: 0; }
+nav li { margin: 0.1rem 0; }
+nav li.level-3 { padding-left: 1rem; font-size: 0.85rem; }
+nav a { color: var(--muted); text-decoration: none; display: block; padding: 0.15rem 0.4rem; border-radius: 4px; }
+nav a:hover { color: var(--fg); background: var(--soft); }
+main { padding: 2.5rem 3rem 4rem; max-width: 62rem; }
+header h1 { margin: 0 0 0.25rem; font-size: 2rem; line-height: 1.2; }
+header p { margin: 0 0 2rem; color: var(--muted); }
+h2 { margin: 2.75rem 0 1rem; padding-bottom: 0.35rem; border-bottom: 1px solid var(--line); font-size: 1.5rem; }
+h3 { margin: 2rem 0 0.75rem; font-size: 1.2rem; }
+h4 { margin: 1.5rem 0 0.5rem; font-size: 1rem; }
+h2 a.anchor, h3 a.anchor, h4 a.anchor { color: inherit; text-decoration: none; }
+a { color: var(--accent); }
+p, ul, ol { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.5rem; }
+li { margin: 0.25rem 0; }
+li > ul, li > ol { margin: 0.25rem 0 0; }
+code {
+  font: 0.875em/1.5 ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+  background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; overflow-wrap: anywhere;
+}
+pre {
+  position: relative; margin: 0 0 1.25rem; padding: 0.9rem 1rem; overflow-x: auto;
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px;
+}
+pre code { padding: 0; background: none; white-space: pre; overflow-wrap: normal; }
+pre[data-lang] { padding-top: 1.5rem; }
+pre[data-lang]::before {
+  content: attr(data-lang); position: absolute; top: 0.3rem; right: 0.6rem;
+  font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em;
+}
+.table { overflow-x: auto; margin: 0 0 1.25rem; }
+table { border-collapse: collapse; width: 100%; font-size: 0.925rem; }
+th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.75rem; border: 1px solid var(--line); }
+th { background: var(--soft); font-weight: 600; }
+tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--soft) 50%, transparent); }
+td code { white-space: nowrap; }
+footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85rem; }
+@media (max-width: 52rem) {
+  .layout { display: block; }
+  nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  main { padding: 1.5rem 1.25rem 3rem; }
+}
+@media print {
+  .layout { display: block; }
+  nav { display: none; }
+  main { max-width: none; padding: 0; }
+  pre, table { break-inside: avoid; }
+  a { color: inherit; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="project">KeycloakAsAService</p>
+<ol>
+<li class="level-2"><a href="#the-scripts">The scripts</a></li>
+<li class="level-2"><a href="#developing-on-linux">Developing on Linux</a></li>
+<li class="level-3"><a href="#downloading-keycloak">Downloading Keycloak</a></li>
+<li class="level-3"><a href="#running-keycloak-in-development-mode">Running Keycloak in development mode</a></li>
+<li class="level-2"><a href="#installing-keycloak-as-a-windows-service">Installing Keycloak as a Windows service</a></li>
+<li class="level-3"><a href="#requirements">Requirements</a></li>
+<li class="level-3"><a href="#quick-start">Quick start</a></li>
+<li class="level-3"><a href="#common-setups">Common setups</a></li>
+<li class="level-3"><a href="#options">Options</a></li>
+<li class="level-3"><a href="#what-the-deployer-does">What the deployer does</a></li>
+<li class="level-3"><a href="#exit-codes">Exit codes</a></li>
+<li class="level-3"><a href="#after-the-installation">After the installation</a></li>
+<li class="level-3"><a href="#the-service-script-bin-service-bat">The service script: bin\service.bat</a></li>
+<li class="level-3"><a href="#uninstalling">Uninstalling</a></li>
+<li class="level-3"><a href="#details-and-limits">Details and limits</a></li>
+<li class="level-3"><a href="#what-was-tested">What was tested</a></li>
+<li class="level-2"><a href="#the-html-help">The HTML help</a></li>
+<li class="level-2"><a href="#third-party-resources">Third-party resources</a></li>
+</ol>
+</nav>
+<main>
+<header>
+<h1>KeycloakAsAService</h1>
+<p>Help, generated from README.md</p>
+</header>
+<p>Scripts to run <a href="https://www.keycloak.org/">Keycloak</a> from its official zip: on Linux in development mode, and on Windows as a proper service, run by <a href="https://commons.apache.org/proper/commons-daemon/procrun.html">Apache Commons Daemon procrun</a> the way Tomcat and ApacheDS are. Once deployed, the service is managed with a <code>bin\service.bat</code> that takes the commands of Apache Tomcat's own <code>bin\service.bat</code>.</p>
+<p>The Windows deployer needs nothing but the Keycloak zip from <a href="https://www.keycloak.org/downloads">https://www.keycloak.org/downloads</a> and a Java 21+. Its options cover the usual production needs: HTTPS certificates or keystores, trusted CAs, client certificates (mutual TLS), ports, firewall rules, a reverse proxy, Java memory and Windows service settings.</p>
+<h2 id="the-scripts"><a class="anchor" href="#the-scripts">The scripts</a></h2>
+<div class="table"><table><thead><tr><th>Script</th><th>Runs on</th><th>What it does</th></tr></thead><tbody><tr><td><code>scripts/download-keycloak.sh</code></td><td>Linux</td><td>Downloads and unzips Keycloak into <code>externals/keycloak/</code></td></tr><tr><td><code>scripts/start-keycloak-dev.sh</code></td><td>Linux</td><td>Starts that Keycloak in development mode</td></tr><tr><td><code>scripts/windows/deploy-keycloak-service.bat</code></td><td>Windows</td><td>Deploys Keycloak from its zip as a Windows service</td></tr><tr><td><code>scripts/windows/service.bat</code></td><td>Windows</td><td>Installs or removes the service, as Tomcat's <code>bin\service.bat</code>; the deployer copies it into Keycloak's <code>bin\</code></td></tr><tr><td><code>scripts/windows/undeploy-keycloak-service.bat</code></td><td>Windows</td><td>Removes a deployed service and its firewall rules</td></tr><tr><td><code>scripts/generate-help.py</code></td><td>anywhere</td><td>Builds <code>docs/help.html</code> from this README</td></tr></tbody></table></div>
+<h2 id="developing-on-linux"><a class="anchor" href="#developing-on-linux">Developing on Linux</a></h2>
+<h3 id="downloading-keycloak"><a class="anchor" href="#downloading-keycloak">Downloading Keycloak</a></h3>
+<pre data-lang="sh"><code>scripts/download-keycloak.sh          # the latest version listed on https://www.keycloak.org/downloads
+scripts/download-keycloak.sh 26.8.2   # a given version</code></pre>
+<p>The script downloads <code>keycloak-&lt;version&gt;.zip</code> into <code>externals/keycloak/</code>, checks it against its published SHA-1, and unzips it into <code>externals/keycloak/keycloak-&lt;version&gt;/</code>, keeping the zip. Run again, it skips what is done.</p>
+<h3 id="running-keycloak-in-development-mode"><a class="anchor" href="#running-keycloak-in-development-mode">Running Keycloak in development mode</a></h3>
+<p>Needs Java 21 or later.</p>
+<pre data-lang="sh"><code>scripts/start-keycloak-dev.sh                       # the newest version in externals/keycloak, on port 8080
+scripts/start-keycloak-dev.sh --http-port=8180      # extra options go to &#x27;kc.sh start-dev&#x27;
+KEYCLOAK_VERSION=26.8.2 scripts/start-keycloak-dev.sh</code></pre>
+<p>The admin console is at <a href="http://localhost:8080/admin">http://localhost:8080/admin</a>. On its first start Keycloak creates a temporary administrator, <code>admin</code> / <code>admin</code>, unless <code>KC_BOOTSTRAP_ADMIN_USERNAME</code> and <code>KC_BOOTSTRAP_ADMIN_PASSWORD</code> say otherwise. Development mode uses plain HTTP and an embedded H2 database, in the Keycloak folder's <code>data/</code>: never use it in production.</p>
+<h2 id="installing-keycloak-as-a-windows-service"><a class="anchor" href="#installing-keycloak-as-a-windows-service">Installing Keycloak as a Windows service</a></h2>
+<h3 id="requirements"><a class="anchor" href="#requirements">Requirements</a></h3>
+<ul><li>64-bit Windows 10 1803, Windows Server 2019 or later (for <code>tar.exe</code> and <code>curl.exe</code>; older versions fall back on PowerShell).</li><li>A 64-bit Java 21 or later, JDK or JRE, in <code>JAVA_HOME</code> or given with <code>/java-home</code>. Install it in a folder the service account can read, such as <code>C:\Program Files</code>, not under a user profile.</li><li>A command prompt opened as Administrator, in 64-bit <code>cmd.exe</code>.</li><li><code>deploy-keycloak-service.bat</code> and <code>service.bat</code> in the same folder.</li><li>The Keycloak zip, <code>keycloak-&lt;version&gt;.zip</code>. If <code>keycloak-&lt;version&gt;.zip.sha1</code> sits next to it, the zip is checked against it.</li><li>Internet access to archive.apache.org, to download procrun 1.6.1. On an offline server, put <code>commons-daemon-1.6.1-bin-windows.zip</code> next to the deployer instead. Either way, it is checked against a pinned SHA-512.</li></ul>
+<h3 id="quick-start"><a class="anchor" href="#quick-start">Quick start</a></h3>
+<pre data-lang="bat"><code>deploy-keycloak-service.bat C:\Downloads\keycloak-26.8.2.zip</code></pre>
+<p>This installs Keycloak into <code>C:\Program Files\Keycloak\keycloak-26.8.2</code> as the service <code>Keycloak</code>, and starts it. With the zip's <code>keycloak.conf</code>, which sets nothing, Keycloak stops at once: a production Keycloak needs at least a hostname and HTTPS. The deployer then shows the end of Keycloak's logs and the steps to follow, and exits with code 3; the service stays installed. Give the configuration with the options below to have it start the first time.</p>
+<h3 id="common-setups"><a class="anchor" href="#common-setups">Common setups</a></h3>
+<p><strong>HTTPS with a PEM certificate</strong>, and a <code>keycloak.conf</code> holding the hostname and the database:</p>
+<pre data-lang="bat"><code>deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /cert C:\Config\server.crt.pem /key C:\Config\server.key.pem /https-port 443 /firewall C:\Downloads\keycloak-26.8.2.zip</code></pre>
+<p><strong>HTTPS with a keystore</strong>. The deployer asks for its password, or takes it from <code>KC_HTTPS_KEY_STORE_PASSWORD</code>:</p>
+<pre data-lang="bat"><code>deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /firewall C:\Downloads\keycloak-26.8.2.zip</code></pre>
+<p><strong>Behind a reverse proxy</strong> that handles HTTPS, with no <code>keycloak.conf</code> of your own:</p>
+<pre data-lang="bat"><code>deploy-keycloak-service.bat /hostname https://sso.example.com /http-enabled /proxy-headers xforwarded /firewall-http C:\Downloads\keycloak-26.8.2.zip</code></pre>
+<p><strong>Trusting a company CA</strong> for LDAPS, identity providers or the database:</p>
+<pre data-lang="bat"><code>deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /truststore C:\Config\corp-root-ca.pem /truststore C:\Config\ldap-ca.pem C:\Downloads\keycloak-26.8.2.zip</code></pre>
+<p><strong>Client certificates (mutual TLS)</strong> required on the main port, while health checks on the management port need none:</p>
+<pre data-lang="bat"><code>deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /client-ca C:\Config\users-ca.pem /client-auth required /management-client-auth none C:\Downloads\keycloak-26.8.2.zip</code></pre>
+<p><strong>A production service</strong>, with more memory, started after a database on the same machine, and restarted by Windows if it fails:</p>
+<pre data-lang="bat"><code>deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /heap-max 2048 /startup delayed /recovery /firewall C:\Downloads\keycloak-26.8.2.zip</code></pre>
+<p><strong>A second instance</strong> in another folder, under another service name, installed but not started:</p>
+<pre data-lang="bat"><code>deploy-keycloak-service.bat /nostart C:\Downloads\keycloak-26.8.2.zip D:\Apps\Keycloak KeycloakTest</code></pre>
+<h3 id="options"><a class="anchor" href="#options">Options</a></h3>
+<pre><code>deploy-keycloak-service.bat [OPTIONS] KEYCLOAK_ZIP [INSTALL_ROOT] [SERVICE_NAME]</code></pre>
+<p>Options may come in any order, before or between the arguments. <code>deploy-keycloak-service.bat /?</code> prints a summary. Every option is checked before anything is installed: a wrong value, a missing file, or an option your <code>/conf</code> file already sets stops the deployer with an error, and nothing changes.</p>
+<h4 id="arguments"><a class="anchor" href="#arguments">Arguments</a></h4>
+<div class="table"><table><thead><tr><th>Argument</th><th>Meaning</th><th>Default</th></tr></thead><tbody><tr><td><code>KEYCLOAK_ZIP</code></td><td>The Keycloak server zip, <code>keycloak-&lt;version&gt;.zip</code></td><td>required</td></tr><tr><td><code>INSTALL_ROOT</code></td><td>Folder that receives <code>keycloak-&lt;version&gt;\</code></td><td><code>%ProgramFiles%\Keycloak</code></td></tr><tr><td><code>SERVICE_NAME</code></td><td>Service name: letters, digits, <code>.</code>, <code>-</code> and <code>_</code>; not <code>kc</code>, <code>kcadm</code>, <code>kcreg</code> or <code>service</code>, whose <code>.exe</code> would shadow the <code>bin\</code> script of that name</td><td><code>Keycloak</code></td></tr></tbody></table></div>
+<h4 id="configuration"><a class="anchor" href="#configuration">Configuration</a></h4>
+<div class="table"><table><thead><tr><th>Option</th><th>Meaning</th></tr></thead><tbody><tr><td><code>/conf FILE</code></td><td>Installs <code>FILE</code> as <code>conf\keycloak.conf</code>, before <code>kc.bat build</code>, so its build options apply. The zip's file is kept as <code>keycloak.conf.orig</code></td></tr><tr><td><code>/hostname NAME</code></td><td>Sets <code>hostname</code>: the hostname, or full URL, at which Keycloak is reached</td></tr><tr><td><code>/http-enabled</code></td><td>Sets <code>http-enabled=true</code>: plain HTTP, for instance behind a reverse proxy</td></tr><tr><td><code>/proxy-headers MODE</code></td><td>Sets <code>proxy-headers</code>: <code>forwarded</code> or <code>xforwarded</code>, the headers the reverse proxy sends</td></tr></tbody></table></div>
+<h4 id="https-certificate"><a class="anchor" href="#https-certificate">HTTPS certificate</a></h4>
+<p>Give either <code>/cert</code> and <code>/key</code>, or <code>/keystore</code>.</p>
+<div class="table"><table><thead><tr><th>Option</th><th>Meaning</th></tr></thead><tbody><tr><td><code>/cert FILE</code></td><td>The certificate, or certificate chain, in PEM format. Installed as <code>conf\server.crt.pem</code></td></tr><tr><td><code>/key FILE</code></td><td>Its private key, in PEM format. Installed as <code>conf\server.key.pem</code></td></tr><tr><td><code>/keystore FILE</code></td><td>A <code>.p12</code>, <code>.pfx</code> or <code>.jks</code> keystore. Installed as <code>conf\server.p12</code> or <code>conf\server.jks</code>. Its password comes from <code>KC_HTTPS_KEY_STORE_PASSWORD</code> if set, otherwise from a hidden prompt, and is checked with <code>keytool</code></td></tr></tbody></table></div>
+<h4 id="trusted-certificates"><a class="anchor" href="#trusted-certificates">Trusted certificates</a></h4>
+<div class="table"><table><thead><tr><th>Option</th><th>Meaning</th></tr></thead><tbody><tr><td><code>/truststore FILE</code></td><td>Certificates, in PEM format, that Keycloak trusts when it connects to other servers: LDAPS, identity providers, the database. Copied into <code>conf\truststores\</code>, which Keycloak reads at startup. Repeatable</td></tr></tbody></table></div>
+<h4 id="client-certificates-mutual-tls"><a class="anchor" href="#client-certificates-mutual-tls">Client certificates (mutual TLS)</a></h4>
+<div class="table"><table><thead><tr><th>Option</th><th>Meaning</th></tr></thead><tbody><tr><td><code>/client-ca FILE</code></td><td>Certificates, in PEM format, of the CAs whose client certificates Keycloak accepts. All go into <code>conf\client-ca.pem</code>, set as <code>https-trust-store-file</code>. Repeatable</td></tr><tr><td><code>/client-auth MODE</code></td><td><code>request</code> (the default with <code>/client-ca</code>): clients may present a certificate. <code>required</code>: clients without one are refused</td></tr><tr><td><code>/management-client-auth MODE</code></td><td><code>none</code>, <code>request</code> or <code>required</code>, on the management interface (health and metrics). Without it, the management interface takes the <code>/client-auth</code> mode. <code>request</code> and <code>required</code> need <code>/client-ca</code></td></tr></tbody></table></div>
+<h4 id="ports"><a class="anchor" href="#ports">Ports</a></h4>
+<div class="table"><table><thead><tr><th>Option</th><th>Meaning</th><th>Keycloak's default</th></tr></thead><tbody><tr><td><code>/https-port PORT</code></td><td>HTTPS port</td><td>8443</td></tr><tr><td><code>/http-port PORT</code></td><td>Plain HTTP port</td><td>8080</td></tr><tr><td><code>/management-port PORT</code></td><td>Management interface port (health, metrics)</td><td>9000</td></tr></tbody></table></div>
+<p>When one of these options is given, the deployer refuses two ports that would be the same. It counts the <code>/conf</code> file's ports, and Keycloak's defaults for the others. The HTTP port only counts when HTTP is enabled.</p>
+<h4 id="firewall"><a class="anchor" href="#firewall">Firewall</a></h4>
+<div class="table"><table><thead><tr><th>Option</th><th>Opens in Windows Firewall</th></tr></thead><tbody><tr><td><code>/firewall</code></td><td>The HTTPS port</td></tr><tr><td><code>/firewall-management</code></td><td>The management port</td></tr><tr><td><code>/firewall-http</code></td><td>The plain HTTP port. Needs <code>/http-enabled</code>, or <code>http-enabled=true</code> in the <code>/conf</code> file</td></tr></tbody></table></div>
+<p>Each rule is an inbound TCP rule, for all network profiles, limited to the service's own <code>bin\keycloak.exe</code>. They are named <code>Keycloak &lt;SERVICE_NAME&gt; HTTPS</code>, <code>Keycloak &lt;SERVICE_NAME&gt; management</code> and <code>Keycloak &lt;SERVICE_NAME&gt; HTTP</code>. The port is the one Keycloak will use: the port option if given, else the <code>/conf</code> file's value, else Keycloak's default.</p>
+<h4 id="java-and-the-service"><a class="anchor" href="#java-and-the-service">Java and the service</a></h4>
+<div class="table"><table><thead><tr><th>Option</th><th>Meaning</th><th>Default</th></tr></thead><tbody><tr><td><code>/java-home DIR</code></td><td>Java to use, instead of <code>JAVA_HOME</code></td><td><code>JAVA_HOME</code></td></tr><tr><td><code>/heap-min MB</code></td><td>Initial Java heap, in MB</td><td>64</td></tr><tr><td><code>/heap-max MB</code></td><td>Maximum Java heap, in MB</td><td>512</td></tr><tr><td><code>/startup MODE</code></td><td><code>auto</code>; <code>delayed</code>: automatic, after the other automatic services; or <code>manual</code></td><td><code>auto</code></td></tr><tr><td><code>/recovery</code></td><td>Windows restarts the service when it fails: 1 minute after each of the first two failures of a day, then every 5 minutes</td><td>off</td></tr><tr><td><code>/nostart</code></td><td>Installs the service without starting it</td><td>starts it</td></tr></tbody></table></div>
+<p>The heap defaults are those of <code>kc.bat</code>, and small for production. Given alone, <code>/heap-max</code> below 64 lowers the minimum with it, and <code>/heap-min</code> above 512 raises the maximum.</p>
+<h3 id="what-the-deployer-does"><a class="anchor" href="#what-the-deployer-does">What the deployer does</a></h3>
+<ol><li>Checks every option and file, Java (21 or later, 64-bit), the administrator rights and the service name.</li><li>Gets procrun and checks its SHA-512; checks the Keycloak zip against its <code>.sha1</code> file if present.</li><li>Unzips Keycloak into <code>INSTALL_ROOT\keycloak-&lt;version&gt;</code>.</li><li>Replaces the inherited permissions, which under a drive root would let any user change the programs the service runs. Administrators and SYSTEM get full control; the service account, <code>NT AUTHORITY\LocalService</code>, and users may read. <code>data\</code>, which holds the database with its keys and secrets, and the logs, and <code>conf\</code>, which holds passwords and keys, are for Administrators, SYSTEM and the service only; the service may write in <code>data\</code>.</li><li>Installs the configuration: the <code>/conf</code> file, certificates, keystore, trusted certificates and client CAs, and the lines the options set, each under a comment in <code>conf\keycloak.conf</code>.</li><li>Copies procrun into <code>bin\</code> as <code>keycloak.exe</code>, its settings window as <code>keycloakw.exe</code>, with procrun's licence and notice next to them, and <code>service.bat</code>.</li><li>Runs <code>bin\service.bat install SERVICE_NAME</code>, which runs <code>kc.bat build</code>, so that the service can run <code>start --optimized</code>, and installs the service. With a service name other than <code>Keycloak</code>, it adds <code>--rename</code>, which names the executables after the service.</li><li>Creates the firewall rules and recovery settings asked for.</li><li>Starts the service, unless <code>/nostart</code> is given, and waits up to 3 minutes for Keycloak to log that it started.</li></ol>
+<p>If a step fails before the service exists, the deployer removes the Keycloak folder it created.</p>
+<p><strong>How the service runs.</strong> Java runs inside procrun's own process, with the options <code>kc.bat</code> passes to it. To stop Keycloak, procrun calls <code>System.exit(0)</code>, which runs Keycloak's shutdown hooks: a clean shutdown, as with Ctrl+C. Logs go to <code>data\log\</code>: <code>procrun.*.log</code> for procrun, <code>&lt;service&gt;-stdout.*.log</code> and <code>&lt;service&gt;-stderr.*.log</code> for Keycloak.</p>
+<h3 id="exit-codes"><a class="anchor" href="#exit-codes">Exit codes</a></h3>
+<div class="table"><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody><tr><td>0</td><td>Installed, and started unless <code>/nostart</code> was given. Also when Keycloak still had not logged that it started after 3 minutes: the deployer then prints a warning</td></tr><tr><td>1</td><td>Not installed: an option, a file or a prerequisite was wrong, or a step failed</td></tr><tr><td>3</td><td>Installed, but Keycloak stopped while starting. The deployer shows the end of its logs</td></tr></tbody></table></div>
+<h3 id="after-the-installation"><a class="anchor" href="#after-the-installation">After the installation</a></h3>
+<p><strong>The first administrator.</strong> Stop the service, create the administrator, then start the service again. From an administrator prompt, as <code>conf\</code> is readable by administrators only:</p>
+<pre data-lang="bat"><code>sc stop Keycloak
+&quot;C:\Program Files\Keycloak\keycloak-26.8.2\bin\kc.bat&quot; bootstrap-admin user --optimized
+sc start Keycloak</code></pre>
+<p><strong>Service settings.</strong> <code>bin\keycloakw.exe</code> opens procrun's settings window: heap, Java options, account, startup type.</p>
+<p><strong>Changing the configuration.</strong> Edit <code>conf\keycloak.conf</code> from an administrator prompt or editor, then restart the service. After changing a build option (<code>db</code>, <code>features</code>, <code>health-enabled</code>, <code>https-client-auth</code>, <code>https-management-client-auth</code>...), run <code>bin\kc.bat build</code> first. Do it from a prompt without <code>KC_...</code> variables: Keycloak reads them as options, and the service, which does not see them, would run otherwise.</p>
+<p><strong>Changing a port.</strong> Ports are runtime options: change them in <code>keycloak.conf</code> and restart. A firewall rule does not follow: change it in <code>wf.msc</code>.</p>
+<p><strong>A Java update.</strong> The service keeps the Java path it was installed with. If an update removes that folder, set the new one in <code>keycloakw.exe</code>, in the Java tab.</p>
+<h3 id="the-service-script-bin-service-bat"><a class="anchor" href="#the-service-script-bin-service-bat">The service script: bin\service.bat</a></h3>
+<p>Once deployed, the service is managed as Tomcat's is, with <code>bin\service.bat</code> in Keycloak's folder. It takes the commands, arguments and environment variables of Tomcat's <code>bin\service.bat</code>, and does nothing else: no configuration, permissions or firewall. From an administrator prompt:</p>
+<pre data-lang="bat"><code>cd &quot;C:\Program Files\Keycloak\keycloak-26.8.2\bin&quot;
+service.bat remove
+set SERVICE_STARTUP_MODE=auto
+set JvmMx=2048
+service.bat install</code></pre>
+<pre><code>service.bat install|remove [service_name [--rename]] [--user username]</code></pre>
+<div class="table"><table><thead><tr><th>Argument</th><th>Meaning</th></tr></thead><tbody><tr><td><code>install</code></td><td>Runs <code>kc.bat build</code>, then installs the service. Does not start it</td></tr><tr><td><code>remove</code></td><td>Stops and removes the service. <code>uninstall</code> is accepted too</td></tr><tr><td><code>service_name</code></td><td>The service name: letters, digits, <code>.</code>, <code>-</code> and <code>_</code>, not <code>kc</code>, <code>kcadm</code>, <code>kcreg</code> or <code>service</code>. Default: <code>Keycloak</code></td></tr><tr><td><code>--rename</code></td><td>On install, renames <code>keycloak.exe</code> and <code>keycloakw.exe</code> after the service; on remove, back. The settings window opens the settings of the service it is named after</td></tr><tr><td><code>--user username</code></td><td>Runs the script as that Windows user, who is asked for the password: the user doing the install, not the account the service runs as. <code>runas</code> never elevates: with UAC on, only an account whose token is not filtered, such as the built-in Administrator, gets the rights needed. Otherwise, open an administrator prompt instead</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Variable</th><th>Meaning</th><th>Default</th></tr></thead><tbody><tr><td><code>KEYCLOAK_HOME</code></td><td>The Keycloak folder</td><td>the parent folder of <code>service.bat</code></td></tr><tr><td><code>JRE_HOME</code>, <code>JAVA_HOME</code></td><td>The Java to run Keycloak with, <code>JRE_HOME</code> first: 64-bit, 21 or later</td><td></td></tr><tr><td><code>SERVICE_STARTUP_MODE</code></td><td><code>manual</code>, <code>auto</code> or <code>delayed</code></td><td><code>manual</code></td></tr><tr><td><code>JvmMs</code>, <code>JvmMx</code></td><td>Initial and maximum Java heap, in MB</td><td>64 and 512</td></tr></tbody></table></div>
+<p>As with Tomcat, <code>service.bat</code> installs the service as manual by default, and never starts it. The deployer gives it its own choices through these variables: automatic unless <code>/startup</code> says otherwise, and started unless <code>/nostart</code> is given.</p>
+<p>It differs from Tomcat's on four points:</p>
+<ul><li><strong>Build:</strong> <code>install</code> runs <code>kc.bat build</code> first, with every <code>KC_...</code> variable cleared, as Keycloak needs it.</li><li><strong>Stop:</strong> <code>remove</code> stops the service before removing it.</li><li><strong>Checks:</strong> it checks Java's version and architecture.</li><li><strong><code>--user</code>:</strong> it doesn't use <code>runas /savecred</code>, which would let later <code>runas</code> commands reuse the saved password.</li></ul>
+<h3 id="uninstalling"><a class="anchor" href="#uninstalling">Uninstalling</a></h3>
+<pre data-lang="bat"><code>undeploy-keycloak-service.bat [SERVICE_NAME]</code></pre>
+<p>The undeployer runs <code>bin\service.bat remove</code>, then deletes the deployer's firewall rules. It keeps Keycloak's folder, with its configuration, data and logs: delete it yourself once you no longer need it. <code>service.bat remove</code> alone removes the service but leaves the firewall rules.</p>
+<h3 id="details-and-limits"><a class="anchor" href="#details-and-limits">Details and limits</a></h3>
+<ul><li><strong>Keystore passwords.</strong> Keycloak 26.8.2 reads the password twice: from <code>keycloak.conf</code>, then again for its TLS settings. The deployer escapes <code>\</code> and <code>$</code> for that, as tested with Keycloak itself. Two kinds of password cannot be read back, and are refused: one with a <code>\</code> just before a <code>$</code>, and one starting or ending with a space. Change such a password with <code>keytool -storepasswd</code>.</li><li><strong>Passwords in your own <code>/conf</code> file.</strong> In <code>keycloak.conf</code>, <code>\</code> is an escape character and <code>$</code> starts an expression: write <code>\\</code> for <code>\</code> and <code>$$</code> for <code>$</code>, or <code>$$$$</code> in a keystore password, which Keycloak reads twice.</li><li><strong>PEM only for trusted certificates.</strong> <code>/truststore</code> and <code>/client-ca</code> take PEM files: one or more certificates each, with any extension such as <code>.pem</code>, <code>.crt</code> or <code>.cer</code>. Keycloak can read PKCS12 truststores too, but silently skips one that has a password, and <code>keytool</code> always sets one. A DER <code>.cer</code> converts with <code>certutil -encode CA.cer CA.pem</code>; a keystore's certificates export with <code>keytool -exportcert -rfc</code>.</li><li><strong>Client certificates.</strong> With <code>request</code> and <code>required</code> alike, a client presenting a certificate from another CA is refused when it connects. Logging users in with their certificates also needs the X.509 authenticator set up in the realm, in the admin console.</li><li><strong>Other files.</strong> Apart from those given with the options, files named in <code>keycloak.conf</code> are not copied. Name them by absolute path, in a folder LocalService can read. Or install with <code>/nostart</code>, copy them into <code>conf\</code>, then start the service.</li><li><strong>Recovery.</strong> A clean stop is no failure. If Keycloak cannot start, for instance on a configuration error, Windows keeps trying every 5 minutes until the service is fixed or stopped by hand.</li><li><strong>Plain HTTP</strong> sends logins and tokens unencrypted: use it only behind a reverse proxy that handles HTTPS, and limit its firewall rule to the proxy's address, in <code>wf.msc</code>.</li><li><strong>Other Keycloak versions.</strong> The Java options are those of Keycloak 26.8.2's <code>kc.bat</code>. Compare them with <code>bin\kc.bat</code> when installing another version.</li><li><strong>Not covered.</strong> Database settings and the service account: set the database in <code>/conf</code>; the service runs as <code>NT AUTHORITY\LocalService</code>, which <code>keycloakw.exe</code> can change, along with the folder permissions.</li></ul>
+<h3 id="what-was-tested"><a class="anchor" href="#what-was-tested">What was tested</a></h3>
+<p>The Keycloak side was tested on Linux with Keycloak 26.8.2, with the exact Java options, configuration lines and files the deployer produces:</p>
+<ul><li>the service's start command, and a clean stop;</li><li>HTTPS with PEM files, with keystores and awkward passwords;</li><li>trusted certificates, and client certificates in both modes;</li><li>the management interface's own client authentication, and its port;</li><li>the reverse proxy setup;</li><li>the PowerShell keystore password code, under PowerShell 7.</li></ul>
+<p>The <code>.bat</code> scripts themselves have not been run on Windows yet. On the first Windows run, check:</p>
+<ul><li><strong>Stored settings:</strong> <code>bin\keycloak.exe //PS//Keycloak</code> prints what procrun stored.</li><li><strong>Logs:</strong> <code>data\log\</code>.</li><li><strong>Running:</strong> <code>sc query Keycloak</code>.</li><li><strong>Clean stop:</strong> a stop and start, with "Keycloak stopped" in the stdout log.</li><li><strong>Firewall:</strong> <code>netsh advfirewall firewall show rule name=&quot;Keycloak Keycloak HTTPS&quot;</code>.</li><li><strong>Uninstall:</strong> an uninstall.</li></ul>
+<h2 id="the-html-help"><a class="anchor" href="#the-html-help">The HTML help</a></h2>
+<p><code>docs/help.html</code> is this README as a single web page, with a table of contents, for reading on a server without a Markdown viewer. Regenerate it after changing the README:</p>
+<pre data-lang="sh"><code>python3 scripts/generate-help.py</code></pre>
+<p>The generator uses Python's standard library only, and the page needs no network: no external fonts or scripts.</p>
+<h2 id="third-party-resources"><a class="anchor" href="#third-party-resources">Third-party resources</a></h2>
+<div class="table"><table><thead><tr><th>Resource</th><th>Source</th><th>Licence</th></tr></thead><tbody><tr><td>Keycloak (server distribution)</td><td><a href="https://www.keycloak.org/downloads">https://www.keycloak.org/downloads</a></td><td>Apache License 2.0</td></tr><tr><td>Apache Commons Daemon procrun 1.6.1 (<code>prunsrv.exe</code>, <code>prunmgr.exe</code>)</td><td><a href="https://commons.apache.org/proper/commons-daemon/">https://commons.apache.org/proper/commons-daemon/</a></td><td>Apache License 2.0</td></tr></tbody></table></div>
+<p>Neither is stored in this repository: both are downloaded when needed. The Windows deployer copies procrun's <code>LICENSE.txt</code> and <code>NOTICE.txt</code> next to its executables, as the Apache License asks. See <code>NOTICE</code>.</p>
+<p><code>scripts/windows/service.bat</code> takes its commands, arguments and environment variables from Apache Tomcat's <code>bin\service.bat</code> (Apache License 2.0), so that Keycloak is managed the same way. Its code is this project's own: no Tomcat code is copied.</p>
+<p>Keycloak is a trademark of its respective owner. Apache, Apache Commons, Commons Daemon and Tomcat are trademarks of the Apache Software Foundation. This project is not affiliated with either.</p>
+<footer>Generated from README.md by scripts/generate-help.py: edit the README, not this page.</footer>
+</main>
+</div>
+</body>
+</html>

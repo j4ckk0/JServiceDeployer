@@ -1,0 +1,5 @@
+# Downloaded by scripts/download-keycloak.sh
+/externals/keycloak/
+
+# Python bytecode cache
+__pycache__/
