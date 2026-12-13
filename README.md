@@ -30,6 +30,7 @@ setup. This README is the reference: every script, option and limit.
 | `scripts/start-keycloak-dev.sh` | Linux | Starts the downloaded Keycloak in development mode |
 | `scripts/windows/keycloak/deploy-keycloak-service.bat` | Windows | Deploys Keycloak from the two zips as a Windows service |
 | `scripts/windows/procrun-release.properties` | Windows | The procrun release to use: version, URL, pinned SHA-512; shared by every product |
+| `scripts/windows/deploy-common.bat` | Windows | The subroutines every deployer shares: Java, procrun pin, checksums, unzip, ports, firewall, recovery, errors |
 | `scripts/windows/keycloak/service.bat` | Windows | Installs or removes the service, as Tomcat's `bin\service.bat`; the deployer copies it into Keycloak's `bin\` |
 | `scripts/windows/keycloak/README.txt` | Windows | The Keycloak release's short instructions |
 | `scripts/windows/keycloak/undeploy-keycloak-service.bat` | Windows | Removes a deployed service and its firewall rules; not in releases |
@@ -40,7 +41,7 @@ setup. This README is the reference: every script, option and limit.
 | `scripts/make-release.sh` | Linux | Builds one release zip per product from a git tag |
 
 Each product has its folder in `scripts/windows/`, and its own release: that folder's deployer, `service.bat` and
-`README.txt`, with `procrun-release.properties` and `LICENSE` (see [Releases](#releases)). The scripts directly in
+`README.txt`, with `deploy-common.bat`, `procrun-release.properties` and `LICENSE` (see [Releases](#releases)). The scripts directly in
 `scripts/` are maintainer tools: they stay in this repository.
 
 ## Getting the two zips
@@ -96,8 +97,8 @@ mode uses plain HTTP and an embedded H2 database, in the Keycloak folder's `data
   on PATH runs. Install it in a folder the
   service account can read, such as `C:\Program Files`, not under a user profile.
 - A command prompt opened as Administrator, in 64-bit `cmd.exe`.
-- `deploy-keycloak-service.bat`, `service.bat` and `procrun-release.properties` in the same folder, as in the release.
-  In this repository, the deployer finds `procrun-release.properties` in the parent folder.
+- `deploy-keycloak-service.bat`, `service.bat`, `deploy-common.bat` and `procrun-release.properties` in the same
+  folder, as in the release. In this repository, the deployer finds the last two in the parent folder.
 - The two zips, downloaded as [Getting the two zips](#getting-the-two-zips) explains: Keycloak's, and procrun 1.6.1's, which Keycloak's
   zip does not include. The deployer checks procrun's against the SHA-512 pinned in `procrun-release.properties`, and
   Keycloak's against the `.sha1` file next to it, if present.
@@ -463,6 +464,8 @@ files the deployer produces:
   `/metrics` answers. A real external database was not tested.
 
 The `.bat` scripts themselves have not been run on Windows yet. On the first Windows run, check:
+- **Shared subroutines:** every step goes through `deploy-common.bat`. A deployment that gets past the Java check
+  shows they are reached; a wrong `/heap-max` must stop at once with the usual error.
 - **Stored settings:** `bin\keycloak.exe //PS//Keycloak` prints what procrun stored.
 - **Logs:** `data\log\`.
 - **Running:** `sc query Keycloak`.
@@ -481,8 +484,8 @@ ApacheDS's own Windows installer runs it with the Tanuki Java Service Wrapper; i
   `cmd.exe`.
 - A 64-bit Java 11 or later, JDK or JRE: `JAVA_HOME`, `/java-home`, or the one `java` on PATH runs, in a folder the
   service account can read.
-- `deploy-apacheds-service.bat`, `service.bat` and `procrun-release.properties` in the same folder, as in the
-  release. In this repository, the deployer finds `procrun-release.properties` in the parent folder.
+- `deploy-apacheds-service.bat`, `service.bat`, `deploy-common.bat` and `procrun-release.properties` in the same
+  folder, as in the release. In this repository, the deployer finds the last two in the parent folder.
 - The two zips: ApacheDS's, with its `.sha512` if you can, and procrun 1.6.1's (see [Getting the two zips](#getting-the-two-zips)).
 
 ### Quick start
@@ -614,7 +617,8 @@ way the service starts it: absolute paths, another current folder, a space in th
   password binds and `secret` no longer does, also after a restart. A second run exits with code 5, as does a
   wrong port. On Linux, PowerShell cannot encrypt the stored password with DPAPI; that part runs only on Windows.
 
-The `.bat` scripts have not been run on Windows yet. On the first Windows run, check `bin\apacheds-default.exe
+The `.bat` scripts have not been run on Windows yet. On the first Windows run, check that the deployer gets past
+the Java check, which runs in `deploy-common.bat`, then `bin\apacheds-default.exe
 //PS//apacheds-default`, the instance's `log\` folder, `sc query apacheds-default`, a stop and start, and an
 uninstall.
 
@@ -656,12 +660,14 @@ Each release on GitHub has one zip per product. Keycloak's, `windows-service-scr
 (`windows-service-scripts-for-keycloak-1.0.0.zip` for 1.0.0), holds only what deploys Keycloak, in one folder:
 - `deploy-keycloak-service.bat`;
 - `service.bat`, which the deployer installs into Keycloak's `bin\`;
+- `deploy-common.bat`, the subroutines the deployers share, which stays next to the deployer;
 - `procrun-release.properties`, procrun's pinned checksum;
 - `README.txt`, the short instructions;
 - `LICENSE`, which the Apache License asks to give to recipients.
 
 ApacheDS's, `windows-service-scripts-apacheds-<version>.zip`, holds the same files for ApacheDS:
-`deploy-apacheds-service.bat`, its `service.bat` and `README.txt`, `procrun-release.properties` and `LICENSE`.
+`deploy-apacheds-service.bat`, its `service.bat` and `README.txt`, `deploy-common.bat`, `procrun-release.properties`
+and `LICENSE`. Releases up to 1.2.0 have no `deploy-common.bat`: each deployer held its own copy of those subroutines.
 
 None includes the product or procrun, which the administrator downloads, nor the documentation, which stays
 here. To build them, tag the commit `v<version>` and run `scripts/make-release.sh <version>`, which builds every

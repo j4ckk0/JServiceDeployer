@@ -12,9 +12,9 @@ rem
 rem Usage, as Administrator: deploy-apacheds-service.bat [OPTIONS] APACHEDS_ZIP PROCRUN_ZIP
 rem                          [INSTALL_ROOT] [SERVICE_NAME]
 rem Options: run with /?. Documentation: https://github.com/j4ckk0/windows-service-scripts
-rem Needs service.bat and procrun-release.properties next to this script (in the repository, the
-rem latter one folder up), 64-bit Windows 10 1803 / Server 2019 or later, and a 64-bit Java 11+,
-rem found through JAVA_HOME, else through java on PATH.
+rem Needs service.bat, deploy-common.bat and procrun-release.properties next to this script (in
+rem the repository, the latter two one folder up), 64-bit Windows 10 1803 / Server 2019 or later,
+rem and a 64-bit Java 11+, found through JAVA_HOME, else through java on PATH.
 rem Exit codes: 0 done; 1 not installed; 3 installed, but ApacheDS stopped while starting;
 rem 4 running, or still starting, but /admin-password could not change the administrator password.
 rem ---------------------------------------------------------------------------
@@ -23,6 +23,13 @@ setlocal EnableExtensions DisableDelayedExpansion
 rem Read before the argument loop: shift moves %0 too.
 set "SCRIPT_DIR=%~dp0"
 set "SCRIPT_NAME=%~nx0"
+rem The shared subroutines, next to this script in a release, one folder up in the repository.
+set "DEPLOY_LIB=%SCRIPT_DIR%deploy-common.bat"
+if not exist "%DEPLOY_LIB%" set "DEPLOY_LIB=%SCRIPT_DIR%..\deploy-common.bat"
+if not exist "%DEPLOY_LIB%" echo ERROR: deploy-common.bat is missing: keep it next to %SCRIPT_NAME%. 1>&2 & exit /b 1
+rem Read by deploy-common.bat: the name in messages, and the bin\ scripts a service .exe would shadow.
+set "PRODUCT_NAME=ApacheDS"
+set "RESERVED_SERVICE_NAMES=apacheds cpappend service"
 
 set "MIN_JAVA_VERSION=11"
 rem service.bat's default name, which the executables keep until it renames them.
@@ -101,15 +108,15 @@ if not defined PROCRUN_ZIP_PATH goto :usage
 if not defined INSTALL_ROOT set "INSTALL_ROOT=%ProgramFiles%\ApacheDS"
 if "%INSTALL_ROOT:~-1%"=="\" set "INSTALL_ROOT=%INSTALL_ROOT:~0,-1%"
 if not defined SERVICE_NAME set "SERVICE_NAME=%DEFAULT_SERVICE_NAME%"
-call :check_service_name || exit /b 1
+call "%DEPLOY_LIB%" :check_service_name || exit /b 1
 call :check_path "%INSTALL_ROOT%" || exit /b 1
 
 if not exist "%ADS_ZIP%" call :fail "ApacheDS zip not found: %ADS_ZIP%" & exit /b 1
 if not exist "%PROCRUN_ZIP_PATH%" call :fail "Procrun zip not found: %PROCRUN_ZIP_PATH%" & exit /b 1
 
 rem Java heap in MB, given to service.bat as JvmMs and JvmMx; the JVM's defaults otherwise.
-if defined HEAP_MIN call :is_size "%HEAP_MIN%" || (call :fail "/heap-min takes a size in MB, from 1 to 999999, not %HEAP_MIN%." & exit /b 1)
-if defined HEAP_MAX call :is_size "%HEAP_MAX%" || (call :fail "/heap-max takes a size in MB, from 1 to 999999, not %HEAP_MAX%." & exit /b 1)
+if defined HEAP_MIN call "%DEPLOY_LIB%" :is_size "%HEAP_MIN%" || (call :fail "/heap-min takes a size in MB, from 1 to 999999, not %HEAP_MIN%." & exit /b 1)
+if defined HEAP_MAX call "%DEPLOY_LIB%" :is_size "%HEAP_MAX%" || (call :fail "/heap-max takes a size in MB, from 1 to 999999, not %HEAP_MAX%." & exit /b 1)
 rem Compared only when both are given: cmd expands the whole line first, and an empty side breaks it.
 if not defined HEAP_MIN goto :heap_checked
 if not defined HEAP_MAX goto :heap_checked
@@ -131,8 +138,8 @@ if exist "%ADS_CONFIG%\" call :fail "/config needs a file, not a folder: %ADS_CO
 findstr /r /i /c:"^dn: *ou=config *$" "%ADS_CONFIG%" >nul
 if errorlevel 1 call :fail "%ADS_CONFIG% is not an ApacheDS config.ldif: it has no ou=config entry." & exit /b 1
 :config_checked
-if defined LDAP_PORT call :is_port "%LDAP_PORT%" || (call :fail "/ldap-port takes a port number from 1 to 65535, not %LDAP_PORT%." & exit /b 1)
-if defined LDAPS_PORT call :is_port "%LDAPS_PORT%" || (call :fail "/ldaps-port takes a port number from 1 to 65535, not %LDAPS_PORT%." & exit /b 1)
+if defined LDAP_PORT call "%DEPLOY_LIB%" :is_port "%LDAP_PORT%" || (call :fail "/ldap-port takes a port number from 1 to 65535, not %LDAP_PORT%." & exit /b 1)
+if defined LDAPS_PORT call "%DEPLOY_LIB%" :is_port "%LDAPS_PORT%" || (call :fail "/ldaps-port takes a port number from 1 to 65535, not %LDAPS_PORT%." & exit /b 1)
 if defined LDAP_PORT if "%LDAP_PORT%"=="%LDAPS_PORT%" call :fail "LDAP and LDAPS would both use port %LDAP_PORT%: give them different ports." & exit /b 1
 if not defined BIND_ADDRESS goto :bind_address_checked
 set BIND_ADDRESS | findstr /r /x /c:"BIND_ADDRESS=[0-9A-Za-z.:-][0-9A-Za-z.:-]*" >nul
@@ -163,7 +170,7 @@ if defined BIND_LOCAL if defined FIREWALL_LDAPS call :fail "/firewall-ldaps open
 rem --- Prerequisites ----------------------------------------------------------
 set "SERVICE_BAT=%SCRIPT_DIR%service.bat"
 if not exist "%SERVICE_BAT%" call :fail "service.bat is missing: keep it next to %SCRIPT_NAME%." & exit /b 1
-call :read_procrun_release || exit /b 1
+call "%DEPLOY_LIB%" :read_procrun_release || exit /b 1
 rem fltmc needs an elevated prompt, and unlike 'net session' works without the Server service.
 fltmc >nul 2>&1
 if errorlevel 1 call :fail "Run this script from a command prompt opened as Administrator." & exit /b 1
@@ -179,7 +186,7 @@ if not defined PROCRUN_ARCH call :fail "Unsupported processor architecture: %PRO
 sc query "%SERVICE_NAME%" >nul 2>&1
 if not errorlevel 1 call :fail "A service named %SERVICE_NAME% already exists. Remove it first, with service.bat remove %SERVICE_NAME% in its ApacheDS bin folder." & exit /b 1
 
-call :check_java || exit /b 1
+call "%DEPLOY_LIB%" :check_java || exit /b 1
 
 rem --- Procrun ----------------------------------------------------------------
 set "WORK_DIR=%TEMP%\apacheds-service-install-%RANDOM%%RANDOM%"
@@ -188,11 +195,11 @@ rem Asked now, so that nobody has to wait by the prompt for the end of the deplo
 if defined ADS_KEYSTORE call :keystore_password || exit /b 1
 if defined SET_ADMIN_PASSWORD call :read_admin_password || exit /b 1
 
-call :hash_file "%PROCRUN_ZIP_PATH%" SHA512
+call "%DEPLOY_LIB%" :hash_file "%PROCRUN_ZIP_PATH%" SHA512
 if /i not "%FILE_HASH%"=="%PROCRUN_SHA512%" call :fail "%PROCRUN_ZIP_PATH% does not match the SHA-512 in procrun-release.properties: it is not the procrun %PROCRUN_VERSION% release." & exit /b 1
 echo Procrun %PROCRUN_VERSION%: SHA-512 verified.
 
-call :unzip "%PROCRUN_ZIP_PATH%" "%WORK_DIR%\procrun" || (call :fail "Cannot unzip %PROCRUN_ZIP_PATH%" & exit /b 1)
+call "%DEPLOY_LIB%" :unzip "%PROCRUN_ZIP_PATH%" "%WORK_DIR%\procrun" || (call :fail "Cannot unzip %PROCRUN_ZIP_PATH%" & exit /b 1)
 set "PROCRUN_SRV=%WORK_DIR%\procrun\%PROCRUN_ARCH%\prunsrv.exe"
 rem The service manager GUI is 32-bit on amd64, which is fine: it only edits the service's settings.
 set "PROCRUN_MGR=%WORK_DIR%\procrun\prunmgr.exe"
@@ -206,7 +213,7 @@ if not exist "%INSTALL_ROOT%" mkdir "%INSTALL_ROOT%" || (call :fail "Cannot crea
 rem Unzip next to the final folder, so that moving it into place is a rename.
 set "EXTRACT_DIR=%INSTALL_ROOT%\.extract-%RANDOM%%RANDOM%"
 echo Unzipping %ADS_ZIP%
-call :unzip "%ADS_ZIP%" "%EXTRACT_DIR%" || (call :fail "Cannot unzip %ADS_ZIP%" & exit /b 1)
+call "%DEPLOY_LIB%" :unzip "%ADS_ZIP%" "%EXTRACT_DIR%" || (call :fail "Cannot unzip %ADS_ZIP%" & exit /b 1)
 
 rem The zip holds one apacheds-<version>\ folder, whose version may differ from the release's:
 rem the 2.0.0.AM27 zip holds apacheds-2.0.0.AM28-SNAPSHOT\.
@@ -229,7 +236,7 @@ set "ADS_HOME=%INSTALL_ROOT%\%ADS_RELEASE%"
 if exist "%ADS_HOME%" call :fail "%ADS_HOME% already exists; remove it or choose another INSTALL_ROOT." & exit /b 1
 
 move "%ADS_SOURCE%" "%ADS_HOME%" >nul || (call :fail "Cannot move ApacheDS to %ADS_HOME%" & exit /b 1)
-set "CREATED_HOME=1"
+set "CREATED_HOME=%ADS_HOME%"
 rd /s /q "%EXTRACT_DIR%"
 set "EXTRACT_DIR="
 echo ApacheDS unzipped to %ADS_HOME%
@@ -279,8 +286,8 @@ call :ldif_get "%DN_LDAP%" ads-systemport LDAP_PORT_USED || exit /b 1
 call :ldif_get "%DN_LDAPS%" ads-systemport LDAPS_PORT_USED || exit /b 1
 call :ldif_get "%DN_LDAP%" ads-transportaddress BIND_ADDRESS_USED || exit /b 1
 call :ldif_get "%DN_SERVICE%" ads-dsallowanonymousaccess ANONYMOUS_USED || exit /b 1
-call :is_port "%LDAP_PORT_USED%" || (call :fail "%CONFIG_LDIF% gives LDAP the port %LDAP_PORT_USED%, which is not a port number." & exit /b 1)
-call :is_port "%LDAPS_PORT_USED%" || (call :fail "%CONFIG_LDIF% gives LDAPS the port %LDAPS_PORT_USED%, which is not a port number." & exit /b 1)
+call "%DEPLOY_LIB%" :is_port "%LDAP_PORT_USED%" || (call :fail "%CONFIG_LDIF% gives LDAP the port %LDAP_PORT_USED%, which is not a port number." & exit /b 1)
+call "%DEPLOY_LIB%" :is_port "%LDAPS_PORT_USED%" || (call :fail "%CONFIG_LDIF% gives LDAPS the port %LDAPS_PORT_USED%, which is not a port number." & exit /b 1)
 if "%LDAP_PORT_USED%"=="%LDAPS_PORT_USED%" call :fail "LDAP and LDAPS would both use port %LDAP_PORT_USED%: give them different ports." & exit /b 1
 rem This script reaches ApacheDS on the address it listens on, or on the loopback address of the
 rem same IP version if it listens on all of them: localhost may resolve to the other one.
@@ -312,7 +319,7 @@ if "%CONNECT_HOST%"=="127.0.0.1" set "URL_HOST=localhost"
 if not "%URL_HOST::=%"=="%URL_HOST%" set "URL_HOST=[%URL_HOST%]"
 
 rem The service is installed by now: recovery that cannot be set is reported, not rolled back.
-if defined RECOVERY call :set_recovery
+if defined RECOVERY call "%DEPLOY_LIB%" :set_recovery
 
 echo.
 echo Service %SERVICE_NAME% installed: %ADS_RELEASE% in %ADS_HOME%
@@ -329,12 +336,12 @@ if not defined SET_ADMIN_PASSWORD goto :report_running
 call :change_admin_password || goto :report_password_failed
 set "ADMIN_PASSWORD_CHANGED=1"
 rem Only now: the directory no longer has the well-known password.
-if defined FIREWALL_LDAP call :open_firewall "ApacheDS %SERVICE_NAME% LDAP" %LDAP_PORT_USED%
-if defined FIREWALL_LDAPS call :open_firewall "ApacheDS %SERVICE_NAME% LDAPS" %LDAPS_PORT_USED%
+if defined FIREWALL_LDAP call "%DEPLOY_LIB%" :open_firewall "ApacheDS %SERVICE_NAME% LDAP" %LDAP_PORT_USED%
+if defined FIREWALL_LDAPS call "%DEPLOY_LIB%" :open_firewall "ApacheDS %SERVICE_NAME% LDAPS" %LDAPS_PORT_USED%
 :report_running
 call :report_setup
 call :report_paths
-call :cleanup
+call "%DEPLOY_LIB%" :cleanup
 exit /b 0
 
 rem Says what of ApacheDS's shipped setup still needs changing, from what config.ldif now holds.
@@ -359,7 +366,7 @@ echo. 1>&2
 echo ERROR: ApacheDS runs, but its administrator password is still secret, and no firewall 1>&2
 echo rule was made. Change the password with an LDAP client, as README.txt explains. 1>&2
 call :report_paths
-call :cleanup
+call "%DEPLOY_LIB%" :cleanup
 exit /b 4
 
 :report_still_starting
@@ -367,7 +374,7 @@ echo WARNING: the service is running, but ApacheDS does not listen after %START_
 if defined SET_ADMIN_PASSWORD echo Its administrator password is still secret, and no firewall rule was made.
 echo Check the logs below.
 call :report_paths
-call :cleanup
+call "%DEPLOY_LIB%" :cleanup
 if defined SET_ADMIN_PASSWORD exit /b 4
 exit /b 0
 
@@ -379,14 +386,14 @@ echo. 1>&2
 echo The configuration ApacheDS read is "%CONFIG_LDIF%". It is read at the first start only: 1>&2
 echo after fixing it, remove the service and deploy again. 1>&2
 call :report_paths
-call :cleanup
+call "%DEPLOY_LIB%" :cleanup
 exit /b 3
 
 :report_not_started
 echo It is not started yet: start it with  sc start %SERVICE_NAME%
 call :report_setup
 call :report_paths
-call :cleanup
+call "%DEPLOY_LIB%" :cleanup
 exit /b 0
 
 :report_paths
@@ -470,7 +477,7 @@ if defined SHA512_FIRST if not "%SHA512_FIRST:~127,1%"=="" if "%SHA512_FIRST:~12
 if "%SHA512_FORMAT%"=="sha512sum" set "EXPECTED_SHA512=%SHA512_FIRST%"
 if "%SHA512_FORMAT%"=="gpg" for /f "usebackq delims=" %%l in ("%ADS_ZIP%.sha512") do call :append_hash_line "%%l"
 if defined EXPECTED_SHA512 set "EXPECTED_SHA512=%EXPECTED_SHA512: =%"
-call :hash_file "%ADS_ZIP%" SHA512
+call "%DEPLOY_LIB%" :hash_file "%ADS_ZIP%" SHA512
 if /i not "%FILE_HASH%"=="%EXPECTED_SHA512%" call :fail "%ADS_ZIP% does not match %ADS_ZIP%.sha512: download it again." & exit /b 1
 echo ApacheDS zip: SHA-512 verified.
 exit /b 0
@@ -568,79 +575,12 @@ if "%ADMIN_CHECK%"=="7" echo ERROR: the new administrator password does not bind
 if "%ADMIN_CHECK%"=="8" echo ERROR: secret still binds as uid=admin,ou=system. 1>&2
 exit /b 1
 
-rem Returns 0 if %1 is a port number from 1 to 65535, else 1, silently. Digits only, no leading
-rem zero, at most 5 digits: only then can the range test compare numbers.
-:is_port
-echo %~1| findstr /r /x "[1-9][0-9]*" >nul
-if errorlevel 1 exit /b 1
-set "PORT_TO_CHECK=%~1"
-if not "%PORT_TO_CHECK:~5%"=="" exit /b 1
-if %PORT_TO_CHECK% GTR 65535 exit /b 1
-exit /b 0
-
-rem Creates the inbound firewall rule %1 for TCP port %2, for the service's program only,
-rem replacing a rule of that name left by an earlier install. netsh's output is localized, so
-rem only its exit code is read.
-:open_firewall
-netsh advfirewall firewall delete rule name="%~1" >nul 2>&1
-netsh advfirewall firewall add rule name="%~1" dir=in action=allow protocol=TCP localport=%~2 program="%PRUNSRV%" enable=yes profile=any >nul
-if errorlevel 1 echo WARNING: could not create the firewall rule %~1 for port %~2. 1>&2
-if errorlevel 1 exit /b 1
-echo Firewall: port %~2 open for ApacheDS (rule: %~1)
-exit /b 0
-
-rem Returns 0 if %1 is a size in MB from 1 to 999999, else 1, silently.
-:is_size
-echo %~1| findstr /r /x "[1-9][0-9]*" >nul
-if errorlevel 1 exit /b 1
-set "SIZE_TO_CHECK=%~1"
-if not "%SIZE_TO_CHECK:~6%"=="" exit /b 1
-exit /b 0
-
-rem Makes Windows restart the service when it fails: when its process dies, or when ApacheDS
-rem exits with an error, which procrun reports as a service-specific error (hence failureflag).
-rem The failure count resets after a day; a clean stop is no failure. sc output is localized,
-rem so only its exit codes are read.
-:set_recovery
-sc failure "%SERVICE_NAME%" reset= 86400 actions= restart/60000/restart/60000/restart/300000 >nul
-if errorlevel 1 echo WARNING: could not set the recovery actions of %SERVICE_NAME%. 1>&2
-if errorlevel 1 exit /b 1
-sc failureflag "%SERVICE_NAME%" 1 >nul
-if errorlevel 1 echo WARNING: could not make %SERVICE_NAME% restart when ApacheDS exits with an error. 1>&2
-if errorlevel 1 exit /b 1
-echo Recovery: Windows restarts %SERVICE_NAME% 1 minute after each of its first two failures of the day, then 5 minutes after each further one.
-exit /b 0
-
-rem Service names become file names, bin\<name>.exe, and unquoted arguments: letters, digits, dots,
-rem dashes and underscores only, and not the name of a bin\ script that the .exe would shadow.
-:check_service_name
-set SERVICE_NAME | findstr /r /x /c:"SERVICE_NAME=[A-Za-z0-9_.-][A-Za-z0-9_.-]*" >nul
-if errorlevel 1 call :fail "The service name may hold letters, digits, dots, dashes and underscores only." & exit /b 1
-for %%n in (apacheds cpappend service) do if /i "%SERVICE_NAME%"=="%%n" call :fail "The service name %SERVICE_NAME% would shadow bin\%%n.bat: choose another." & exit /b 1
-exit /b 0
-
 rem Fails if path %1 holds ; or #, on which procrun splits StartParams, StopParams and JvmOptions.
 :check_path
 set "PATH_TO_CHECK=%~1"
 set "PATH_CHECKED=%PATH_TO_CHECK:;=%"
 set "PATH_CHECKED=%PATH_CHECKED:#=%"
 if not "%PATH_CHECKED%"=="%PATH_TO_CHECK%" call :fail "%~1 holds a ; or a #, which procrun cannot pass on: choose another INSTALL_ROOT." & exit /b 1
-exit /b 0
-
-rem Reads PROCRUN_VERSION and PROCRUN_SHA512 from procrun-release.properties, which the download
-rem scripts read too, so that the pinned release is written once. A release has it next to this
-rem script; the repository has it one folder up, shared by every product.
-:read_procrun_release
-set "PROCRUN_RELEASE=%SCRIPT_DIR%procrun-release.properties"
-if not exist "%PROCRUN_RELEASE%" set "PROCRUN_RELEASE=%SCRIPT_DIR%..\procrun-release.properties"
-if not exist "%PROCRUN_RELEASE%" call :fail "procrun-release.properties is missing: keep it next to %SCRIPT_NAME%." & exit /b 1
-set "PROCRUN_VERSION="
-set "PROCRUN_SHA512="
-for /f "usebackq eol=# tokens=1,* delims==" %%a in ("%PROCRUN_RELEASE%") do (
-    if "%%a"=="PROCRUN_VERSION" set "PROCRUN_VERSION=%%b"
-    if "%%a"=="PROCRUN_SHA512" set "PROCRUN_SHA512=%%b"
-)
-if not defined PROCRUN_SHA512 call :fail "No PROCRUN_SHA512 in %PROCRUN_RELEASE%" & exit /b 1
 exit /b 0
 
 rem Starts the service, then waits for ApacheDS: procrun reports the service running as soon as
@@ -665,69 +605,8 @@ set /a "WAIT_LEFT-=2"
 if %WAIT_LEFT% GTR 0 goto :start_service_wait
 exit /b 3
 
-rem Checks that JAVA_HOME holds a Java the service can load: version and architecture
-rem from its 'release' file, and the server jvm.dll that procrun loads. Without JAVA_HOME, takes the
-rem Java that 'java' on PATH runs: java.home in its settings, which are not translated.
-:check_java
-if defined JAVA_HOME goto :java_home_known
-for /f "tokens=1,* delims==" %%a in ('java -XshowSettings:properties -version 2^>^&1 ^| findstr /c:"java.home ="') do set "JAVA_HOME=%%b"
-if not defined JAVA_HOME call :fail "No Java found: install a 64-bit Java %MIN_JAVA_VERSION% or later, or give its folder with /java-home." & exit /b 1
-if "%JAVA_HOME:~0,1%"==" " set "JAVA_HOME=%JAVA_HOME:~1%"
-:java_home_known
-set "JAVA_HOME=%JAVA_HOME:"=%"
-if "%JAVA_HOME:~-1%"=="\" set "JAVA_HOME=%JAVA_HOME:~0,-1%"
-if not exist "%JAVA_HOME%\bin\server\jvm.dll" call :fail "No %JAVA_HOME%\bin\server\jvm.dll: JAVA_HOME must point to a Java %MIN_JAVA_VERSION%+ JDK or JRE." & exit /b 1
-if not exist "%JAVA_HOME%\release" call :fail "No %JAVA_HOME%\release file: cannot tell the Java version." & exit /b 1
-set "JAVA_VERSION="
-set "JAVA_MAJOR="
-set "JAVA_OS_ARCH="
-for /f "tokens=1,* delims==" %%k in ('findstr /b /c:"JAVA_VERSION=" /c:"OS_ARCH=" "%JAVA_HOME%\release"') do (
-    if "%%k"=="JAVA_VERSION" set "JAVA_VERSION=%%~l"
-    if "%%k"=="OS_ARCH" set "JAVA_OS_ARCH=%%~l"
-)
-for /f "tokens=1 delims=." %%m in ("%JAVA_VERSION%") do set "JAVA_MAJOR=%%m"
-if not defined JAVA_MAJOR call :fail "Cannot read the Java version from %JAVA_HOME%\release" & exit /b 1
-if %JAVA_MAJOR% LSS %MIN_JAVA_VERSION% call :fail "Java %JAVA_VERSION% found in %JAVA_HOME%; this service needs Java %MIN_JAVA_VERSION% or later." & exit /b 1
-rem Vendors spell the architecture either way; skip the check if the release file omits it.
-if /i "%JAVA_OS_ARCH%"=="amd64" set "JAVA_OS_ARCH=x86_64"
-if /i "%JAVA_OS_ARCH%"=="arm64" set "JAVA_OS_ARCH=aarch64"
-if not defined JAVA_OS_ARCH set "JAVA_OS_ARCH=%JAVA_ARCH%"
-if /i not "%JAVA_OS_ARCH%"=="%JAVA_ARCH%" call :fail "The Java in %JAVA_HOME% is %JAVA_OS_ARCH%; this %PROCESSOR_ARCHITECTURE% Windows needs a %JAVA_ARCH% Java." & exit /b 1
-echo Java %JAVA_VERSION% (%JAVA_OS_ARCH%) in %JAVA_HOME%
-exit /b 0
-
-rem Unzips %1 into folder %2, with tar.exe when Windows has it, PowerShell otherwise.
-:unzip
-if not exist "%~2" mkdir "%~2" || exit /b 1
-rem Windows' own tar, which reads zip files: a GNU tar earlier in PATH (Git, Cygwin) does not.
-if not exist "%SystemRoot%\System32\tar.exe" goto :unzip_powershell
-"%SystemRoot%\System32\tar.exe" -xf "%~1" -C "%~2"
-exit /b %errorlevel%
-:unzip_powershell
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ProgressPreference='SilentlyContinue'; Expand-Archive -LiteralPath '%~1' -DestinationPath '%~2'"
-exit /b %errorlevel%
-
-rem Sets FILE_HASH to the %2 hash (SHA1, SHA512) of file %1, as lowercase hex without spaces.
-rem certutil prints a localized title, then the hash, then a localized status line.
-:hash_file
-set "FILE_HASH="
-for /f "skip=1 delims=" %%h in ('certutil -hashfile "%~1" %2') do if not defined FILE_HASH set "FILE_HASH=%%h"
-if defined FILE_HASH set "FILE_HASH=%FILE_HASH: =%"
-exit /b 0
-
-rem Prints the error, removes this run's temporary folders, and the ApacheDS folder this run
-rem created if no service uses it yet. The caller then exits.
+rem Prints the error and rolls back what this run created: see :fail in deploy-common.bat. A second
+rem call, unlike the others: a ^ or % in a path within the message is parsed once more.
 :fail
-echo.
-rem Messages must not hold redirection or pipe characters, nor quotes: echo would parse them.
-echo ERROR: %~1 1>&2
-call :cleanup
-if not defined CREATED_HOME exit /b 1
-echo Removing %ADS_HOME% 1>&2
-rd /s /q "%ADS_HOME%"
+call "%DEPLOY_LIB%" :fail %1
 exit /b 1
-
-:cleanup
-if defined WORK_DIR if exist "%WORK_DIR%" rd /s /q "%WORK_DIR%"
-if defined EXTRACT_DIR if exist "%EXTRACT_DIR%" rd /s /q "%EXTRACT_DIR%"
-exit /b 0

@@ -15,7 +15,7 @@ You download two zips, in step 1. On the server:
   Keycloak is a Java program; the deployer finds the installed Java by itself.
 - This project's Keycloak release, `windows-service-scripts-keycloak-<version>.zip`, from
   https://github.com/j4ckk0/windows-service-scripts/releases, unzipped into `C:\Deploy\`. It creates
-  `C:\Deploy\windows-service-scripts-keycloak-<version>\`, with the deployer, `service.bat`,
+  `C:\Deploy\windows-service-scripts-keycloak-<version>\`, with the deployer, `service.bat`, `deploy-common.bat`,
   `procrun-release.properties`, a short `README.txt` and `LICENSE`.
 
 ## Step 1: download the two zips

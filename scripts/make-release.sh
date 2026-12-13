@@ -3,8 +3,8 @@
 # Copyright 2026 j4ckk0
 # Builds one release zip per product from the git tag vVERSION, never from the working tree, so that
 # each holds committed files only: what deploys that product, in one folder, with its README.txt,
-# the shared procrun pin and LICENSE. Neither the product nor procrun is included: the administrator
-# downloads them (see README.txt).
+# the subroutines the deployers share (if the tag has them), the shared procrun pin and LICENSE.
+# Neither the product nor procrun is included: the administrator downloads them (see README.txt).
 #
 # Usage: scripts/make-release.sh VERSION [PRODUCT...]   e.g. 1.1.0 keycloak, for the tag v1.1.0
 #        Without PRODUCT, every folder of scripts/windows/ at the tag that holds a deployer.
@@ -41,6 +41,10 @@ trap 'rm -rf -- "$work_dir"' EXIT
 for product in "${products[@]}"; do
     content=("${WINDOWS_DIR}/${product}/deploy-${product}-service.bat" "${WINDOWS_DIR}/${product}/service.bat"
              "${WINDOWS_DIR}/${product}/README.txt" "${WINDOWS_DIR}/procrun-release.properties" LICENSE)
+    # Tags up to v1.2.0 have no shared subroutines: each deployer held its own.
+    if git cat-file -e "${tag}:${WINDOWS_DIR}/deploy-common.bat" 2>/dev/null; then
+        content+=("${WINDOWS_DIR}/deploy-common.bat")
+    fi
     for file in "${content[@]}"; do
         git cat-file -e "${tag}:${file}" 2>/dev/null || { echo "error: no ${file} at ${tag}" >&2; exit 1; }
     done

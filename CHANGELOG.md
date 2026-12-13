@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Shared subroutines:** the steps both deployers had their own copy of now live in one file,
+  `scripts/windows/deploy-common.bat`: Java and procrun pin checks, checksums, unzip, port and size checks, firewall
+  rules, recovery, and the error and rollback path. Each release zip gains this file, which must stay next to the
+  deployer. The deployers are meant to behave as before, apart from ApacheDS's Java version error, which now names
+  ApacheDS; like every .bat here, this has not been run on Windows yet.
+
 ## 1.2.0 (2026-12-13)
 
 - **Keycloak options:** `/db VENDOR` with `/db-url URL`, or `/db-host`, `/db-port` and `/db-name`, and

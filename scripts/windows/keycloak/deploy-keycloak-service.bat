@@ -13,8 +13,9 @@ rem                          [INSTALL_ROOT] [SERVICE_NAME]
 rem Options: run with /?. Documentation: https://github.com/j4ckk0/windows-service-scripts
 rem Given only the two zips, it installs a trial setup: plain HTTP on port 8080, embedded database,
 rem not for production. /conf, /cert, /keystore or /hostname make it a production setup.
-rem Needs service.bat and procrun-release.properties next to this script (in the repository, the
-rem latter one folder up), 64-bit Windows 10 1803 / Server 2019 or later, and a 64-bit Java 21+, found through JAVA_HOME, else through java on PATH.
+rem Needs service.bat, deploy-common.bat and procrun-release.properties next to this script (in
+rem the repository, the latter two one folder up), 64-bit Windows 10 1803 / Server 2019 or later,
+rem and a 64-bit Java 21+, found through JAVA_HOME, else through java on PATH.
 rem Exit codes: 0 done; 1 not installed; 3 installed, but Keycloak stopped while starting.
 rem ---------------------------------------------------------------------------
 setlocal EnableExtensions DisableDelayedExpansion
@@ -22,7 +23,13 @@ setlocal EnableExtensions DisableDelayedExpansion
 rem Read before the argument loop: shift moves %0 too.
 set "SCRIPT_DIR=%~dp0"
 set "SCRIPT_NAME=%~nx0"
-
+rem The shared subroutines, next to this script in a release, one folder up in the repository.
+set "DEPLOY_LIB=%SCRIPT_DIR%deploy-common.bat"
+if not exist "%DEPLOY_LIB%" set "DEPLOY_LIB=%SCRIPT_DIR%..\deploy-common.bat"
+if not exist "%DEPLOY_LIB%" echo ERROR: deploy-common.bat is missing: keep it next to %SCRIPT_NAME%. 1>&2 & exit /b 1
+rem Read by deploy-common.bat: the name in messages, and the bin\ scripts a service .exe would shadow.
+set "PRODUCT_NAME=Keycloak"
+set "RESERVED_SERVICE_NAMES=kc kcadm kcreg service"
 
 set "MIN_JAVA_VERSION=21"
 rem Well-known SIDs, as account names are localized: LocalService, SYSTEM, Administrators, Users.
@@ -145,7 +152,7 @@ if not defined KC_ZIP goto :usage
 if not defined PROCRUN_ZIP_PATH goto :usage
 if not defined INSTALL_ROOT set "INSTALL_ROOT=%ProgramFiles%\Keycloak"
 if not defined SERVICE_NAME set "SERVICE_NAME=Keycloak"
-call :check_service_name || exit /b 1
+call "%DEPLOY_LIB%" :check_service_name || exit /b 1
 
 if not exist "%KC_ZIP%" call :fail "Keycloak zip not found: %KC_ZIP%" & exit /b 1
 if not exist "%PROCRUN_ZIP_PATH%" call :fail "Procrun zip not found: %PROCRUN_ZIP_PATH%" & exit /b 1
@@ -241,11 +248,11 @@ if "%HTTP_PORT_USED%"=="%HTTPS_PORT_USED%" call :fail "The HTTP port and the HTT
 if "%HTTP_PORT_USED%"=="%MGMT_PORT_USED%" call :fail "The HTTP port and the management port would both be %HTTP_PORT_USED%: give them different ports." & exit /b 1
 :ports_checked
 
-if defined FIREWALL_HTTPS call :is_port "%HTTPS_PORT_USED%" || (call :fail "Cannot open the HTTPS port: https-port in %KC_CONF% is not a port number." & exit /b 1)
-if defined FIREWALL_MGMT call :is_port "%MGMT_PORT_USED%" || (call :fail "Cannot open the management port: http-management-port in %KC_CONF% is not a port number." & exit /b 1)
+if defined FIREWALL_HTTPS call "%DEPLOY_LIB%" :is_port "%HTTPS_PORT_USED%" || (call :fail "Cannot open the HTTPS port: https-port in %KC_CONF% is not a port number." & exit /b 1)
+if defined FIREWALL_MGMT call "%DEPLOY_LIB%" :is_port "%MGMT_PORT_USED%" || (call :fail "Cannot open the management port: http-management-port in %KC_CONF% is not a port number." & exit /b 1)
 if not defined FIREWALL_HTTP goto :firewall_checked
 if /i not "%HTTP_ENABLED%"=="true" call :fail "/firewall-http needs /http-enabled, or a /conf file that sets http-enabled=true: Keycloak does not listen on its HTTP port otherwise." & exit /b 1
-call :is_port "%HTTP_PORT_USED%" || (call :fail "Cannot open the HTTP port: http-port in %KC_CONF% is not a port number." & exit /b 1)
+call "%DEPLOY_LIB%" :is_port "%HTTP_PORT_USED%" || (call :fail "Cannot open the HTTP port: http-port in %KC_CONF% is not a port number." & exit /b 1)
 :firewall_checked
 
 if not defined SERVER_HOSTNAME goto :hostname_checked
@@ -276,7 +283,7 @@ if defined DB_DETAIL if not defined DB_VENDOR call :fail "/db-url, /db-host, /db
 if defined DB_URL_GIVEN if defined DB_HOST call :fail "/db-url replaces /db-host, /db-port and /db-name: give one or the other." & exit /b 1
 if defined DB_URL_GIVEN if defined DB_PORT call :fail "/db-url replaces /db-host, /db-port and /db-name: give one or the other." & exit /b 1
 if defined DB_URL_GIVEN if defined DB_NAME call :fail "/db-url replaces /db-host, /db-port and /db-name: give one or the other." & exit /b 1
-if defined DB_PORT call :is_port "%DB_PORT%" || (call :fail "/db-port takes a port number from 1 to 65535, not %DB_PORT%." & exit /b 1)
+if defined DB_PORT call "%DEPLOY_LIB%" :is_port "%DB_PORT%" || (call :fail "/db-port takes a port number from 1 to 65535, not %DB_PORT%." & exit /b 1)
 if defined DB_HOST call :check_value DB_HOST /db-host "[0-9A-Za-z._:-]" "a host name or an IP address" || exit /b 1
 if defined DB_NAME call :check_value DB_NAME /db-name "[0-9A-Za-z._-]" "a database name: letters, digits, dots, dashes and underscores" || exit /b 1
 
@@ -311,12 +318,12 @@ if not defined HOSTNAME_IS_URL call :fail "/hostname-admin needs the hostname as
 for /l %%i in (1,1,%PROVIDER_COUNT%) do call :check_provider %%i || exit /b 1
 
 rem Java heap in MB, given to service.bat as JvmMs and JvmMx; kc.bat's -Xms64m -Xmx512m by default.
-if defined HEAP_MIN call :is_size "%HEAP_MIN%" || (call :fail "/heap-min takes a size in MB, from 1 to 999999, not %HEAP_MIN%." & exit /b 1)
+if defined HEAP_MIN call "%DEPLOY_LIB%" :is_size "%HEAP_MIN%" || (call :fail "/heap-min takes a size in MB, from 1 to 999999, not %HEAP_MIN%." & exit /b 1)
 set "HEAP_MIN_GIVEN="
 if defined HEAP_MIN set "HEAP_MIN_GIVEN=1"
 set "HEAP_MAX_GIVEN="
 if defined HEAP_MAX set "HEAP_MAX_GIVEN=1"
-if defined HEAP_MAX call :is_size "%HEAP_MAX%" || (call :fail "/heap-max takes a size in MB, from 1 to 999999, not %HEAP_MAX%." & exit /b 1)
+if defined HEAP_MAX call "%DEPLOY_LIB%" :is_size "%HEAP_MAX%" || (call :fail "/heap-max takes a size in MB, from 1 to 999999, not %HEAP_MAX%." & exit /b 1)
 if not defined HEAP_MAX set "HEAP_MAX=512"
 if not defined HEAP_MIN set "HEAP_MIN=64"
 rem A /heap-max under the default minimum lowers the minimum with it, and a /heap-min over the
@@ -335,7 +342,7 @@ call :fail "/startup takes auto, delayed or manual, not %STARTUP%." & exit /b 1
 rem --- Prerequisites ----------------------------------------------------------
 set "SERVICE_BAT=%SCRIPT_DIR%service.bat"
 if not exist "%SERVICE_BAT%" call :fail "service.bat is missing: keep it next to %SCRIPT_NAME%." & exit /b 1
-call :read_procrun_release || exit /b 1
+call "%DEPLOY_LIB%" :read_procrun_release || exit /b 1
 rem fltmc needs an elevated prompt, and unlike 'net session' works without the Server service.
 fltmc >nul 2>&1
 if errorlevel 1 call :fail "Run this script from a command prompt opened as Administrator." & exit /b 1
@@ -351,7 +358,7 @@ if not defined PROCRUN_ARCH call :fail "Unsupported processor architecture: %PRO
 sc query "%SERVICE_NAME%" >nul 2>&1
 if not errorlevel 1 call :fail "A service named %SERVICE_NAME% already exists. Remove it first, with service.bat remove %SERVICE_NAME% in its Keycloak bin folder." & exit /b 1
 
-call :check_java || exit /b 1
+call "%DEPLOY_LIB%" :check_java || exit /b 1
 
 rem --- Procrun ----------------------------------------------------------------
 set "WORK_DIR=%TEMP%\keycloak-service-install-%RANDOM%%RANDOM%"
@@ -359,11 +366,11 @@ mkdir "%WORK_DIR%" || (call :fail "Cannot create %WORK_DIR%" & exit /b 1)
 if defined KC_KEYSTORE call :keystore_password || exit /b 1
 if defined DB_VENDOR call :db_lines || exit /b 1
 
-call :hash_file "%PROCRUN_ZIP_PATH%" SHA512
+call "%DEPLOY_LIB%" :hash_file "%PROCRUN_ZIP_PATH%" SHA512
 if /i not "%FILE_HASH%"=="%PROCRUN_SHA512%" call :fail "%PROCRUN_ZIP_PATH% does not match the SHA-512 in procrun-release.properties: it is not the procrun %PROCRUN_VERSION% release." & exit /b 1
 echo Procrun %PROCRUN_VERSION%: SHA-512 verified.
 
-call :unzip "%PROCRUN_ZIP_PATH%" "%WORK_DIR%\procrun" || (call :fail "Cannot unzip %PROCRUN_ZIP_PATH%" & exit /b 1)
+call "%DEPLOY_LIB%" :unzip "%PROCRUN_ZIP_PATH%" "%WORK_DIR%\procrun" || (call :fail "Cannot unzip %PROCRUN_ZIP_PATH%" & exit /b 1)
 set "PROCRUN_SRV=%WORK_DIR%\procrun\%PROCRUN_ARCH%\prunsrv.exe"
 rem The service manager GUI is 32-bit on amd64, which is fine: it only edits the service's settings.
 set "PROCRUN_MGR=%WORK_DIR%\procrun\prunmgr.exe"
@@ -374,7 +381,7 @@ rem --- Keycloak files ---------------------------------------------------------
 if not exist "%KC_ZIP%.sha1" goto :kc_zip_checked
 set "EXPECTED_SHA1="
 for /f "usebackq tokens=1" %%h in ("%KC_ZIP%.sha1") do if not defined EXPECTED_SHA1 set "EXPECTED_SHA1=%%h"
-call :hash_file "%KC_ZIP%" SHA1
+call "%DEPLOY_LIB%" :hash_file "%KC_ZIP%" SHA1
 if /i not "%FILE_HASH%"=="%EXPECTED_SHA1%" call :fail "SHA-1 mismatch for %KC_ZIP%" & exit /b 1
 echo Keycloak zip: SHA-1 verified.
 :kc_zip_checked
@@ -383,7 +390,7 @@ if not exist "%INSTALL_ROOT%" mkdir "%INSTALL_ROOT%" || (call :fail "Cannot crea
 rem Unzip next to the final folder, so that moving it into place is a rename.
 set "EXTRACT_DIR=%INSTALL_ROOT%\.extract-%RANDOM%%RANDOM%"
 echo Unzipping %KC_ZIP%
-call :unzip "%KC_ZIP%" "%EXTRACT_DIR%" || (call :fail "Cannot unzip %KC_ZIP%" & exit /b 1)
+call "%DEPLOY_LIB%" :unzip "%KC_ZIP%" "%EXTRACT_DIR%" || (call :fail "Cannot unzip %KC_ZIP%" & exit /b 1)
 
 rem The zip holds one keycloak-<version>\ folder; take the name from it, not from the zip's
 rem file name, which a browser may have changed into "keycloak-x.y.z (1).zip".
@@ -397,7 +404,7 @@ set "KC_HOME=%INSTALL_ROOT%\%KC_DIRNAME%"
 if exist "%KC_HOME%" call :fail "%KC_HOME% already exists; remove it or choose another INSTALL_ROOT." & exit /b 1
 
 move "%EXTRACT_DIR%\%KC_DIRNAME%" "%KC_HOME%" >nul || (call :fail "Cannot move Keycloak to %KC_HOME%" & exit /b 1)
-set "CREATED_HOME=1"
+set "CREATED_HOME=%KC_HOME%"
 rd /s /q "%EXTRACT_DIR%"
 set "EXTRACT_DIR="
 echo Keycloak %KC_VERSION% unzipped to %KC_HOME%
@@ -548,17 +555,17 @@ set "PRUNSRV=%KC_HOME%\bin\keycloak.exe"
 set "PRUNMGR=%KC_HOME%\bin\keycloakw.exe"
 if /i not "%SERVICE_NAME%"=="Keycloak" set "PRUNSRV=%KC_HOME%\bin\%SERVICE_NAME%.exe" & set "PRUNMGR=%KC_HOME%\bin\%SERVICE_NAME%w.exe"
 set "CREATED_HOME="
-call :cleanup
+call "%DEPLOY_LIB%" :cleanup
 set "LOG_DIR=%KC_HOME%\data\log"
 rem Before the first start: Keycloak then creates the master realm with this administrator.
 set "ADMIN_CREATED="
 if defined ADMIN_USER call :bootstrap_admin
 
 rem The service is installed by now: a rule that cannot be made is reported, not rolled back.
-if defined FIREWALL_HTTPS call :open_firewall "Keycloak %SERVICE_NAME% HTTPS" %HTTPS_PORT_USED%
-if defined FIREWALL_MGMT call :open_firewall "Keycloak %SERVICE_NAME% management" %MGMT_PORT_USED%
-if defined FIREWALL_HTTP call :open_firewall "Keycloak %SERVICE_NAME% HTTP" %HTTP_PORT_USED%
-if defined RECOVERY call :set_recovery
+if defined FIREWALL_HTTPS call "%DEPLOY_LIB%" :open_firewall "Keycloak %SERVICE_NAME% HTTPS" %HTTPS_PORT_USED%
+if defined FIREWALL_MGMT call "%DEPLOY_LIB%" :open_firewall "Keycloak %SERVICE_NAME% management" %MGMT_PORT_USED%
+if defined FIREWALL_HTTP call "%DEPLOY_LIB%" :open_firewall "Keycloak %SERVICE_NAME% HTTP" %HTTP_PORT_USED%
+if defined RECOVERY call "%DEPLOY_LIB%" :set_recovery
 
 echo.
 echo Service %SERVICE_NAME% installed: Keycloak %KC_VERSION% in %KC_HOME%
@@ -647,7 +654,6 @@ echo Settings (heap, JVM options, account): "%PRUNMGR%"
 echo Service commands, as with Tomcat: "%KC_HOME%\bin\service.bat" install^|remove %SERVICE_NAME%
 exit /b 0
 
-
 rem --- Subroutines -------------------------------------------------------------
 
 :usage
@@ -730,7 +736,7 @@ exit /b 0
 rem Checks port %1, given with option %2: a port number, and not already set as option %3 in
 rem the /conf file.
 :check_port
-call :is_port "%~1" || (call :fail "%~2 takes a port number from 1 to 65535, not %~1." & exit /b 1)
+call "%DEPLOY_LIB%" :is_port "%~1" || (call :fail "%~2 takes a port number from 1 to 65535, not %~1." & exit /b 1)
 if not defined KC_CONF exit /b 0
 findstr /r /i /c:"^ *%~3 *=" "%KC_CONF%" >nul
 if not errorlevel 1 call :fail "%KC_CONF% already sets %~3: remove that line, or leave out %~2." & exit /b 1
@@ -838,79 +844,12 @@ if not exist "%CONF_FILE%.orig" copy /y "%CONF_FILE%" "%CONF_FILE%.orig" >nul
 if errorlevel 1 call :fail "Cannot update %CONF_FILE%" & exit /b 1
 exit /b 0
 
-rem Returns 0 if %1 is a size in MB from 1 to 999999, else 1, silently.
-:is_size
-echo %~1| findstr /r /x "[1-9][0-9]*" >nul
-if errorlevel 1 exit /b 1
-set "SIZE_TO_CHECK=%~1"
-if not "%SIZE_TO_CHECK:~6%"=="" exit /b 1
-exit /b 0
-
-rem Makes Windows restart the service when it fails: when its process dies, or when Keycloak
-rem exits with an error, which procrun reports as a service-specific error (hence failureflag).
-rem The failure count resets after a day; a clean stop is no failure. sc output is localized,
-rem so only its exit codes are read.
-:set_recovery
-sc failure "%SERVICE_NAME%" reset= 86400 actions= restart/60000/restart/60000/restart/300000 >nul
-if errorlevel 1 echo WARNING: could not set the recovery actions of %SERVICE_NAME%. 1>&2
-if errorlevel 1 exit /b 1
-sc failureflag "%SERVICE_NAME%" 1 >nul
-if errorlevel 1 echo WARNING: could not make %SERVICE_NAME% restart when Keycloak exits with an error. 1>&2
-if errorlevel 1 exit /b 1
-echo Recovery: Windows restarts %SERVICE_NAME% 1 minute after each of its first two failures of the day, then 5 minutes after each further one.
-exit /b 0
-
-rem Service names become file names, bin\<name>.exe, and unquoted arguments: letters, digits, dots,
-rem dashes and underscores only, and not the name of a bin\ script that the .exe would shadow.
-:check_service_name
-set SERVICE_NAME | findstr /r /x /c:"SERVICE_NAME=[A-Za-z0-9_.-][A-Za-z0-9_.-]*" >nul
-if errorlevel 1 call :fail "The service name may hold letters, digits, dots, dashes and underscores only." & exit /b 1
-for %%n in (kc kcadm kcreg service) do if /i "%SERVICE_NAME%"=="%%n" call :fail "The service name %SERVICE_NAME% would shadow bin\%%n.bat: choose another." & exit /b 1
-exit /b 0
-
-rem Reads PROCRUN_VERSION and PROCRUN_SHA512 from procrun-release.properties, which the download
-rem scripts read too, so that the pinned release is written once. A release has it next to this
-rem script; the repository has it one folder up, shared by every product.
-:read_procrun_release
-set "PROCRUN_RELEASE=%SCRIPT_DIR%procrun-release.properties"
-if not exist "%PROCRUN_RELEASE%" set "PROCRUN_RELEASE=%SCRIPT_DIR%..\procrun-release.properties"
-if not exist "%PROCRUN_RELEASE%" call :fail "procrun-release.properties is missing: keep it next to %SCRIPT_NAME%." & exit /b 1
-set "PROCRUN_VERSION="
-set "PROCRUN_SHA512="
-for /f "usebackq eol=# tokens=1,* delims==" %%a in ("%PROCRUN_RELEASE%") do (
-    if "%%a"=="PROCRUN_VERSION" set "PROCRUN_VERSION=%%b"
-    if "%%a"=="PROCRUN_SHA512" set "PROCRUN_SHA512=%%b"
-)
-if not defined PROCRUN_SHA512 call :fail "No PROCRUN_SHA512 in %PROCRUN_RELEASE%" & exit /b 1
-exit /b 0
-
-rem Returns 0 if %1 is a port number from 1 to 65535, else 1, silently. Digits only, no leading
-rem zero, at most 5 digits: only then can the range test compare numbers.
-:is_port
-echo %~1| findstr /r /x "[1-9][0-9]*" >nul
-if errorlevel 1 exit /b 1
-set "PORT_TO_CHECK=%~1"
-if not "%PORT_TO_CHECK:~5%"=="" exit /b 1
-if %PORT_TO_CHECK% GTR 65535 exit /b 1
-exit /b 0
-
 rem Sets variable %3 to the value of option %2 in keycloak.conf file %1, if the file sets it, the
 rem last time, as Keycloak reads it; spaces removed. Leaves %3 alone otherwise.
 :conf_value
 for /f "tokens=1,* delims==" %%a in ('findstr /r /i /c:"^ *%~2 *=" "%~1"') do set "%~3=%%b"
 call set "CONF_VALUE=%%%~3%%"
 set "%~3=%CONF_VALUE: =%"
-exit /b 0
-
-rem Creates the inbound firewall rule %1 for TCP port %2, for the service's program only,
-rem replacing a rule of that name left by an earlier install. netsh's output is localized, so
-rem only its exit code is read.
-:open_firewall
-netsh advfirewall firewall delete rule name="%~1" >nul 2>&1
-netsh advfirewall firewall add rule name="%~1" dir=in action=allow protocol=TCP localport=%~2 program="%PRUNSRV%" enable=yes profile=any >nul
-if errorlevel 1 echo WARNING: could not create the firewall rule %~1 for port %~2. 1>&2
-if errorlevel 1 exit /b 1
-echo Firewall: port %~2 open for Keycloak (rule: %~1)
 exit /b 0
 
 rem Records /truststore file %1 as TRUSTSTORE_1, TRUSTSTORE_2...: one variable each, so that
@@ -1023,69 +962,8 @@ set /a "WAIT_LEFT-=2"
 if %WAIT_LEFT% GTR 0 goto :start_service_wait
 exit /b 3
 
-rem Checks that JAVA_HOME holds a Java the service can load: version and architecture
-rem from its 'release' file, and the server jvm.dll that procrun loads. Without JAVA_HOME, takes the
-rem Java that 'java' on PATH runs: java.home in its settings, which are not translated.
-:check_java
-if defined JAVA_HOME goto :java_home_known
-for /f "tokens=1,* delims==" %%a in ('java -XshowSettings:properties -version 2^>^&1 ^| findstr /c:"java.home ="') do set "JAVA_HOME=%%b"
-if not defined JAVA_HOME call :fail "No Java found: install a 64-bit Java %MIN_JAVA_VERSION% or later, or give its folder with /java-home." & exit /b 1
-if "%JAVA_HOME:~0,1%"==" " set "JAVA_HOME=%JAVA_HOME:~1%"
-:java_home_known
-set "JAVA_HOME=%JAVA_HOME:"=%"
-if "%JAVA_HOME:~-1%"=="\" set "JAVA_HOME=%JAVA_HOME:~0,-1%"
-if not exist "%JAVA_HOME%\bin\server\jvm.dll" call :fail "No %JAVA_HOME%\bin\server\jvm.dll: JAVA_HOME must point to a Java %MIN_JAVA_VERSION%+ JDK or JRE." & exit /b 1
-if not exist "%JAVA_HOME%\release" call :fail "No %JAVA_HOME%\release file: cannot tell the Java version." & exit /b 1
-set "JAVA_VERSION="
-set "JAVA_MAJOR="
-set "JAVA_OS_ARCH="
-for /f "tokens=1,* delims==" %%k in ('findstr /b /c:"JAVA_VERSION=" /c:"OS_ARCH=" "%JAVA_HOME%\release"') do (
-    if "%%k"=="JAVA_VERSION" set "JAVA_VERSION=%%~l"
-    if "%%k"=="OS_ARCH" set "JAVA_OS_ARCH=%%~l"
-)
-for /f "tokens=1 delims=." %%m in ("%JAVA_VERSION%") do set "JAVA_MAJOR=%%m"
-if not defined JAVA_MAJOR call :fail "Cannot read the Java version from %JAVA_HOME%\release" & exit /b 1
-if %JAVA_MAJOR% LSS %MIN_JAVA_VERSION% call :fail "Java %JAVA_VERSION% found in %JAVA_HOME%; Keycloak needs Java %MIN_JAVA_VERSION% or later." & exit /b 1
-rem Vendors spell the architecture either way; skip the check if the release file omits it.
-if /i "%JAVA_OS_ARCH%"=="amd64" set "JAVA_OS_ARCH=x86_64"
-if /i "%JAVA_OS_ARCH%"=="arm64" set "JAVA_OS_ARCH=aarch64"
-if not defined JAVA_OS_ARCH set "JAVA_OS_ARCH=%JAVA_ARCH%"
-if /i not "%JAVA_OS_ARCH%"=="%JAVA_ARCH%" call :fail "The Java in %JAVA_HOME% is %JAVA_OS_ARCH%; this %PROCESSOR_ARCHITECTURE% Windows needs a %JAVA_ARCH% Java." & exit /b 1
-echo Java %JAVA_VERSION% (%JAVA_OS_ARCH%) in %JAVA_HOME%
-exit /b 0
-
-rem Unzips %1 into folder %2, with tar.exe when Windows has it, PowerShell otherwise.
-:unzip
-if not exist "%~2" mkdir "%~2" || exit /b 1
-rem Windows' own tar, which reads zip files: a GNU tar earlier in PATH (Git, Cygwin) does not.
-if not exist "%SystemRoot%\System32\tar.exe" goto :unzip_powershell
-"%SystemRoot%\System32\tar.exe" -xf "%~1" -C "%~2"
-exit /b %errorlevel%
-:unzip_powershell
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ProgressPreference='SilentlyContinue'; Expand-Archive -LiteralPath '%~1' -DestinationPath '%~2'"
-exit /b %errorlevel%
-
-rem Sets FILE_HASH to the %2 hash (SHA1, SHA512) of file %1, as lowercase hex without spaces.
-rem certutil prints a localized title, then the hash, then a localized status line.
-:hash_file
-set "FILE_HASH="
-for /f "skip=1 delims=" %%h in ('certutil -hashfile "%~1" %2') do if not defined FILE_HASH set "FILE_HASH=%%h"
-if defined FILE_HASH set "FILE_HASH=%FILE_HASH: =%"
-exit /b 0
-
-rem Prints the error, removes this run's temporary folders, and the Keycloak folder this run
-rem created if no service uses it yet. The caller then exits.
+rem Prints the error and rolls back what this run created: see :fail in deploy-common.bat. A second
+rem call, unlike the others: a ^ or % in a path within the message is parsed once more.
 :fail
-echo.
-rem Messages must not hold redirection or pipe characters, nor quotes: echo would parse them.
-echo ERROR: %~1 1>&2
-call :cleanup
-if not defined CREATED_HOME exit /b 1
-echo Removing %KC_HOME% 1>&2
-rd /s /q "%KC_HOME%"
+call "%DEPLOY_LIB%" :fail %1
 exit /b 1
-
-:cleanup
-if defined WORK_DIR if exist "%WORK_DIR%" rd /s /q "%WORK_DIR%"
-if defined EXTRACT_DIR if exist "%EXTRACT_DIR%" rd /s /q "%EXTRACT_DIR%"
-exit /b 0
