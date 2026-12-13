@@ -13,8 +13,8 @@ rem                          [INSTALL_ROOT] [SERVICE_NAME]
 rem Options: run with /?. Documentation: https://github.com/j4ckk0/windows-service-scripts
 rem Given only the two zips, it installs a trial setup: plain HTTP on port 8080, embedded database,
 rem not for production. /conf, /cert, /keystore or /hostname make it a production setup.
-rem Needs service.bat and procrun-release.properties next to this script, 64-bit Windows 10 1803 /
-rem Server 2019 or later, and a 64-bit Java 21+, found through JAVA_HOME, else through java on PATH.
+rem Needs service.bat and procrun-release.properties next to this script (in the repository, the
+rem latter one folder up), 64-bit Windows 10 1803 / Server 2019 or later, and a 64-bit Java 21+, found through JAVA_HOME, else through java on PATH.
 rem Exit codes: 0 done; 1 not installed; 3 installed, but Keycloak stopped while starting.
 rem ---------------------------------------------------------------------------
 setlocal EnableExtensions DisableDelayedExpansion
@@ -664,9 +664,11 @@ for %%n in (kc kcadm kcreg service) do if /i "%SERVICE_NAME%"=="%%n" call :fail 
 exit /b 0
 
 rem Reads PROCRUN_VERSION and PROCRUN_SHA512 from procrun-release.properties, which the download
-rem scripts read too, so that the pinned release is written once.
+rem scripts read too, so that the pinned release is written once. A release has it next to this
+rem script; the repository has it one folder up, shared by every product.
 :read_procrun_release
 set "PROCRUN_RELEASE=%SCRIPT_DIR%procrun-release.properties"
+if not exist "%PROCRUN_RELEASE%" set "PROCRUN_RELEASE=%SCRIPT_DIR%..\procrun-release.properties"
 if not exist "%PROCRUN_RELEASE%" call :fail "procrun-release.properties is missing: keep it next to %SCRIPT_NAME%." & exit /b 1
 set "PROCRUN_VERSION="
 set "PROCRUN_SHA512="

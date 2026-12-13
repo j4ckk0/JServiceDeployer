@@ -7,7 +7,7 @@ This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 Text from Keycloak
 ------------------
 
-scripts/windows/service.bat gives Keycloak the Java options of Keycloak's bin/kc.bat.
+scripts/windows/keycloak/service.bat gives Keycloak the Java options of Keycloak's bin/kc.bat.
   Source:  Keycloak 26.8.2, bin/kc.bat (https://github.com/keycloak/keycloak)
   License: Apache License 2.0
 
@@ -24,7 +24,7 @@ Keycloak
   License: Apache License 2.0 (LICENSE.txt inside the distribution)
   Use:     downloaded by the administrator (docs/HOWTO.md), or by this repository's maintainer scripts,
            scripts/download-keycloak.sh and .bat, into externals/keycloak;
-           scripts/windows/deploy-keycloak-service.bat installs it.
+           scripts/windows/keycloak/deploy-keycloak-service.bat installs it.
 
 Apache Commons Daemon (procrun) 1.6.1
   Source:  https://commons.apache.org/proper/commons-daemon/
@@ -32,14 +32,14 @@ Apache Commons Daemon (procrun) 1.6.1
   License: Apache License 2.0 (LICENSE.txt and NOTICE.txt inside the zip)
   Use:     downloaded by the administrator (docs/HOWTO.md), or by this repository's maintainer scripts,
            scripts/download-procrun.sh and .bat, into externals/procrun;
-           scripts/windows/deploy-keycloak-service.bat installs prunsrv.exe and
+           scripts/windows/keycloak/deploy-keycloak-service.bat installs prunsrv.exe and
            prunmgr.exe, as keycloak.exe and keycloakw.exe, in Keycloak's bin folder, together with
            commons-daemon-LICENSE.txt and commons-daemon-NOTICE.txt.
 
 Apache Tomcat bin/service.bat (interface only)
   Source:  https://tomcat.apache.org/ (https://github.com/apache/tomcat/blob/main/bin/service.bat)
   License: Apache License 2.0
-  Use:     scripts/windows/service.bat takes the same commands, arguments and environment variables,
+  Use:     scripts/windows/keycloak/service.bat takes the same commands, arguments and environment variables,
            so that Keycloak is managed the way Tomcat is. No Tomcat code or text is copied.
 
 

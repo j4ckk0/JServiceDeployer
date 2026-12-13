@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The Keycloak scripts moved to `scripts/windows/keycloak/`, to make room for other products; the procrun pin,
+  `procrun-release.properties`, stays in `scripts/windows/`, shared.
+- Releases have one zip per product. Keycloak's is now `windows-service-scripts-keycloak-<version>.zip`.
+
 ## 1.0.0 (2026-12-13)
 
 First release.

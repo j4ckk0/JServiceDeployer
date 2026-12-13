@@ -1,4 +1,4 @@
 # cmd.exe misparses batch files with LF line endings
 *.bat text eol=crlf
 # Windows reads it in Notepad
-scripts/windows/README.txt text eol=crlf
+scripts/windows/*/README.txt text eol=crlf
