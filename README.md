@@ -27,6 +27,7 @@ setup. This README is the reference: every script, option and limit.
 | `scripts/windows/service.bat` | Windows | Installs or removes the service, as Tomcat's `bin\service.bat`; the deployer copies it into Keycloak's `bin\` |
 | `scripts/windows/undeploy-keycloak-service.bat` | Windows | Removes a deployed service and its firewall rules |
 | `scripts/generate-help.py` | anywhere | Builds `docs/help.html` from this README, and `docs/howto.html` from `docs/HOWTO.md` |
+| `scripts/make-release.sh` | Linux | Builds a release zip from a git tag: the Windows scripts, docs, README, LICENSE and NOTICE |
 
 ## Getting the two zips
 
@@ -416,6 +417,17 @@ Neither is stored in this repository: both are downloaded when needed. The Windo
 Tomcat code is copied.
 
 `scripts/windows/service.bat` gives Keycloak the Java options of Keycloak's own `bin/kc.bat` (Apache License 2.0).
+
+## Releases
+
+Each release on GitHub has a zip, `windows-service-scripts-for-keycloak-<version>.zip`, with what a Windows
+administrator needs:
+- `scripts\windows\`;
+- `docs\`;
+- this README, `LICENSE`, `NOTICE` and `CHANGELOG.md`.
+
+It includes neither Keycloak nor procrun: download them as `docs/HOWTO.md` explains. To build one, tag the commit
+`v<version>` and run `scripts/make-release.sh <version>`; `CHANGELOG.md` lists the changes of each version.
 
 ## Licence
 
