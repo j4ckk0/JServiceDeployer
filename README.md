@@ -15,7 +15,9 @@ options cover the usual production needs: HTTPS certificates or keystores, trust
 |---|---|---|
 | `scripts/download-keycloak.sh` | Linux | Downloads and unzips Keycloak into `externals/keycloak/` |
 | `scripts/start-keycloak-dev.sh` | Linux | Starts that Keycloak in development mode |
+| `scripts/download-procrun.sh` | Linux | Downloads procrun into `scripts/windows/`, for an offline Windows server |
 | `scripts/windows/deploy-keycloak-service.bat` | Windows | Deploys Keycloak from its zip as a Windows service |
+| `scripts/windows/download-procrun.bat` | Windows | Downloads and checks procrun; the deployer calls it |
 | `scripts/windows/service.bat` | Windows | Installs or removes the service, as Tomcat's `bin\service.bat`; the deployer copies it into Keycloak's `bin\` |
 | `scripts/windows/undeploy-keycloak-service.bat` | Windows | Removes a deployed service and its firewall rules |
 | `scripts/generate-help.py` | anywhere | Builds `docs/help.html` from this README |
@@ -55,12 +57,13 @@ mode uses plain HTTP and an embedded H2 database, in the Keycloak folder's `data
 - A 64-bit Java 21 or later, JDK or JRE, in `JAVA_HOME` or given with `/java-home`. Install it in a folder the
   service account can read, such as `C:\Program Files`, not under a user profile.
 - A command prompt opened as Administrator, in 64-bit `cmd.exe`.
-- `deploy-keycloak-service.bat` and `service.bat` in the same folder.
+- `deploy-keycloak-service.bat`, `service.bat` and `download-procrun.bat` in the same folder.
 - The Keycloak zip, `keycloak-<version>.zip`. If `keycloak-<version>.zip.sha1` sits next to it, the zip is checked
   against it.
-- Internet access to archive.apache.org, to download procrun 1.6.1. On an offline server, put
-  `commons-daemon-1.6.1-bin-windows.zip` next to the deployer instead. Either way, it is checked against a pinned
-  SHA-512.
+- Procrun 1.6.1, which Keycloak's zip does not include. The deployer downloads it from archive.apache.org. For an
+  offline server, download it beforehand, with `scripts/download-procrun.sh` on Linux or
+  `download-procrun.bat` on Windows. Either one puts `commons-daemon-1.6.1-bin-windows.zip` next to the deployer:
+  then copy the whole `scripts\windows` folder to the server. Either way, the zip is checked against a pinned SHA-512.
 
 ### Quick start
 
@@ -211,7 +214,8 @@ minimum with it, and `/heap-min` above 512 raises the maximum.
 ### What the deployer does
 
 1. Checks every option and file, Java (21 or later, 64-bit), the administrator rights and the service name.
-2. Gets procrun and checks its SHA-512; checks the Keycloak zip against its `.sha1` file if present.
+2. Gets procrun with `download-procrun.bat`, which checks its SHA-512; checks the Keycloak zip against its `.sha1`
+   file if present.
 3. Unzips Keycloak into `INSTALL_ROOT\keycloak-<version>`.
 4. Replaces the inherited permissions, which under a drive root would let any user change the programs the service
    runs. Administrators and SYSTEM get full control; the service account, `NT AUTHORITY\LocalService`, and users may

@@ -7,7 +7,7 @@ rem
 rem Usage, as Administrator: deploy-keycloak-service.bat [OPTIONS] KEYCLOAK_ZIP [INSTALL_ROOT]
 rem                          [SERVICE_NAME]
 rem Options: run with /?, or see README.md (docs\help.html).
-rem Needs service.bat next to this script, 64-bit Windows 10 1803 / Server 2019 or later, and a
+rem Needs service.bat and download-procrun.bat next to this script, 64-bit Windows 10 1803 / Server 2019 or later, and a
 rem 64-bit Java 21+. Exit codes: 0 done; 1 not installed; 3 installed, but Keycloak stopped while
 rem starting.
 rem ---------------------------------------------------------------------------
@@ -17,11 +17,6 @@ rem Read before the argument loop: shift moves %0 too.
 set "SCRIPT_DIR=%~dp0"
 set "SCRIPT_NAME=%~nx0"
 
-set "PROCRUN_VERSION=1.6.1"
-set "PROCRUN_ZIP=commons-daemon-%PROCRUN_VERSION%-bin-windows.zip"
-set "PROCRUN_URL=https://archive.apache.org/dist/commons/daemon/binaries/windows/%PROCRUN_ZIP%"
-rem Pinned from the release's .sha512 file; the zip's signature matches the Apache Commons KEYS.
-set "PROCRUN_SHA512=a878177edc92e663c1113858f8903451ec02b5b033bca373bea4f8761d9196323771301fcd6a7b8387d8e2300f7a1056b9e08e83fca9703df32ac3ecd5b129f7"
 
 set "MIN_JAVA_VERSION=21"
 rem Well-known SIDs, as account names are localized: LocalService, SYSTEM, Administrators, Users.
@@ -241,6 +236,8 @@ call :fail "/startup takes auto, delayed or manual, not %STARTUP%." & exit /b 1
 rem --- Prerequisites ----------------------------------------------------------
 set "SERVICE_BAT=%SCRIPT_DIR%service.bat"
 if not exist "%SERVICE_BAT%" call :fail "service.bat is missing: keep it next to %SCRIPT_NAME%." & exit /b 1
+set "DOWNLOAD_PROCRUN=%SCRIPT_DIR%download-procrun.bat"
+if not exist "%DOWNLOAD_PROCRUN%" call :fail "download-procrun.bat is missing: keep it next to %SCRIPT_NAME%." & exit /b 1
 rem fltmc needs an elevated prompt, and unlike 'net session' works without the Server service.
 fltmc >nul 2>&1
 if errorlevel 1 call :fail "Run this script from a command prompt opened as Administrator." & exit /b 1
@@ -263,22 +260,19 @@ set "WORK_DIR=%TEMP%\keycloak-service-install-%RANDOM%%RANDOM%"
 mkdir "%WORK_DIR%" || (call :fail "Cannot create %WORK_DIR%" & exit /b 1)
 if defined KC_KEYSTORE call :keystore_password || exit /b 1
 
-set "PROCRUN_ZIP_PATH=%SCRIPT_DIR%%PROCRUN_ZIP%"
-if exist "%PROCRUN_ZIP_PATH%" goto :procrun_zip_ready
-set "PROCRUN_ZIP_PATH=%WORK_DIR%\%PROCRUN_ZIP%"
-echo Downloading %PROCRUN_URL%
-call :download "%PROCRUN_URL%" "%PROCRUN_ZIP_PATH%" || (call :fail "Download failed. On an offline server, put %PROCRUN_ZIP% next to this script." & exit /b 1)
-:procrun_zip_ready
-call :hash_file "%PROCRUN_ZIP_PATH%" SHA512
-if /i not "%FILE_HASH%"=="%PROCRUN_SHA512%" call :fail "SHA-512 mismatch for %PROCRUN_ZIP_PATH%" & exit /b 1
-echo Procrun %PROCRUN_VERSION%: SHA-512 verified.
+rem download-procrun.bat checks a copy next to this script, else downloads one into the work
+rem folder, and sets PROCRUN_ZIP_PATH.
+set "PROCRUN_ZIP_PATH="
+call "%DOWNLOAD_PROCRUN%" "%WORK_DIR%"
+if errorlevel 1 call :fail "Procrun is needed. On an offline server, run download-procrun.bat elsewhere and copy the zip next to this script." & exit /b 1
+if not defined PROCRUN_ZIP_PATH call :fail "download-procrun.bat did not give the procrun zip's path." & exit /b 1
 
 call :unzip "%PROCRUN_ZIP_PATH%" "%WORK_DIR%\procrun" || (call :fail "Cannot unzip %PROCRUN_ZIP_PATH%" & exit /b 1)
 set "PROCRUN_SRV=%WORK_DIR%\procrun\%PROCRUN_ARCH%\prunsrv.exe"
 rem The service manager GUI is 32-bit on amd64, which is fine: it only edits the service's settings.
 set "PROCRUN_MGR=%WORK_DIR%\procrun\prunmgr.exe"
 if "%PROCRUN_ARCH%"=="arm64" set "PROCRUN_MGR=%WORK_DIR%\procrun\arm64\prunmgr.exe"
-if not exist "%PROCRUN_SRV%" call :fail "%PROCRUN_ZIP% has no %PROCRUN_ARCH%\prunsrv.exe" & exit /b 1
+if not exist "%PROCRUN_SRV%" call :fail "%PROCRUN_ZIP_PATH% has no %PROCRUN_ARCH%\prunsrv.exe" & exit /b 1
 
 rem --- Keycloak files ---------------------------------------------------------
 if not exist "%KC_ZIP%.sha1" goto :kc_zip_checked
@@ -797,16 +791,6 @@ if not defined JAVA_OS_ARCH set "JAVA_OS_ARCH=%JAVA_ARCH%"
 if /i not "%JAVA_OS_ARCH%"=="%JAVA_ARCH%" call :fail "The Java in %JAVA_HOME% is %JAVA_OS_ARCH%; this %PROCESSOR_ARCHITECTURE% Windows needs a %JAVA_ARCH% Java." & exit /b 1
 echo Java %JAVA_VERSION% (%JAVA_OS_ARCH%) in %JAVA_HOME%
 exit /b 0
-
-rem Downloads %1 to %2, with curl.exe when Windows has it, PowerShell otherwise.
-:download
-where curl.exe >nul 2>&1
-if errorlevel 1 goto :download_powershell
-curl.exe -fsSL --retry 3 -o "%~2" "%~1"
-exit /b %errorlevel%
-:download_powershell
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing -Uri '%~1' -OutFile '%~2'"
-exit /b %errorlevel%
 
 rem Unzips %1 into folder %2, with tar.exe when Windows has it, PowerShell otherwise.
 :unzip

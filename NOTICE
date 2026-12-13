@@ -15,7 +15,8 @@ Apache Commons Daemon (procrun) 1.6.1
   Source:  https://commons.apache.org/proper/commons-daemon/
            (https://archive.apache.org/dist/commons/daemon/binaries/windows/commons-daemon-1.6.1-bin-windows.zip)
   License: Apache License 2.0 (LICENSE.txt and NOTICE.txt inside the zip)
-  Use:     downloaded by scripts/windows/deploy-keycloak-service.bat on the target server, which installs
+  Use:     downloaded by scripts/windows/download-procrun.bat, which deploy-keycloak-service.bat calls on the
+           target server, or beforehand by scripts/download-procrun.sh; the deployer installs
            prunsrv.exe and prunmgr.exe, as keycloak.exe and keycloakw.exe, in Keycloak's bin folder together with
            commons-daemon-LICENSE.txt and commons-daemon-NOTICE.txt; not stored in this repository.
   Apache, Apache Commons and Commons Daemon are trademarks of The Apache Software Foundation; this project is

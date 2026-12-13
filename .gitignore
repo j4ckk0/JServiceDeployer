@@ -3,3 +3,7 @@
 
 # Python bytecode cache
 __pycache__/
+
+# Downloaded by scripts/download-procrun.sh or scripts/windows/download-procrun.bat
+/scripts/windows/commons-daemon-*-bin-windows.zip
+/scripts/windows/commons-daemon-*-bin-windows.zip.part
