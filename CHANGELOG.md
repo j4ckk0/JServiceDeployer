@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 (2026-12-13)
 
 - **Keycloak options:** `/db VENDOR` with `/db-url URL`, or `/db-host`, `/db-port` and `/db-name`, and
   `/db-username USER`, whose password comes from `KC_DB_PASSWORD` or a prompt; `/admin-user NAME`, which creates the
@@ -9,8 +9,8 @@
   repeatable, for providers and JDBC drivers. With `/db`, the trial setup keeps that database.
 - **ApacheDS options:** `/config FILE`, `/ldap-port`, `/ldaps-port`, `/bind-address`, `/no-anonymous`,
   `/keystore FILE` for LDAPS, `/admin-password`, which replaces the well-known administrator password once ApacheDS
-  runs, and `/firewall` and `/firewall-ldaps`, which need it. New exit code 4: ApacheDS runs, but the password could
-  not be changed. The deployer's final report now reads the ports, address and anonymous access from `config.ldif`.
+  runs, and `/firewall` and `/firewall-ldaps`, which need it. New exit code 4: ApacheDS runs, or is not listening yet,
+  but the password could not be changed. The deployer's final report now reads the ports, address and anonymous access from `config.ldif`.
 
 ## 1.1.0 (2026-12-13)
 
