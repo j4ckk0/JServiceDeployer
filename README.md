@@ -1,7 +1,7 @@
 # Windows Service Scripts
 
-Scripts that run Java servers as Windows services. Today they cover [Keycloak™](https://www.keycloak.org/);
-Apache Directory Server (ApacheDS) is planned.
+Scripts that run Java servers as Windows services. Today they cover [Keycloak™](https://www.keycloak.org/) and
+[Apache Directory Server (ApacheDS)](https://directory.apache.org/apacheds/).
 
 For Keycloak: scripts to run it from its official zip: on Linux in development mode, and on
 Windows as a proper service, run by [Apache Commons Daemon procrun](https://commons.apache.org/proper/commons-daemon/procrun.html)
@@ -13,7 +13,10 @@ and procrun's, from Apache Commons Daemon. Both are third-party components, whic
 ships: the Windows deployer takes them, with a Java 21+, to install the service. Its options cover the usual production needs: HTTPS certificates or keystores, trusted CAs, client certificates
 (mutual TLS), ports, firewall rules, a reverse proxy, Java memory and Windows service settings.
 
-**To deploy on Windows, follow [docs/HOWTO.md](docs/HOWTO.md)**: a step-by-step guide for one typical production
+For ApacheDS: a Windows deployer that runs the default instance of ApacheDS's zip as a service, run by procrun
+too, with the same `bin\service.bat` commands. See [Installing ApacheDS as a Windows service](#installing-apacheds-as-a-windows-service).
+
+**To deploy Keycloak on Windows, follow [docs/HOWTO.md](docs/HOWTO.md)**: a step-by-step guide for one typical production
 setup. This README is the reference: every script, option and limit.
 
 ## The scripts
@@ -30,6 +33,9 @@ setup. This README is the reference: every script, option and limit.
 | `scripts/windows/keycloak/service.bat` | Windows | Installs or removes the service, as Tomcat's `bin\service.bat`; the deployer copies it into Keycloak's `bin\` |
 | `scripts/windows/keycloak/README.txt` | Windows | The Keycloak release's short instructions |
 | `scripts/windows/keycloak/undeploy-keycloak-service.bat` | Windows | Removes a deployed service and its firewall rules; not in releases |
+| `scripts/windows/apacheds/deploy-apacheds-service.bat` | Windows | Deploys ApacheDS from the two zips as a Windows service |
+| `scripts/windows/apacheds/service.bat` | Windows | Installs or removes the ApacheDS service, as Tomcat's `bin\service.bat`; the deployer copies it into ApacheDS's `bin\` |
+| `scripts/windows/apacheds/README.txt` | Windows | The ApacheDS release's short instructions |
 | `scripts/generate-help.py` | anywhere | Builds `docs/help.html` from this README, and `docs/howto.html` from `docs/HOWTO.md` |
 | `scripts/make-release.sh` | Linux | Builds one release zip per product from a git tag |
 
@@ -45,6 +51,9 @@ Each product has its folder in `scripts/windows/`, and its own release: that fol
 |---|---|---|
 | `keycloak-26.8.2.zip`, with its `.sha1` | https://www.keycloak.org/downloads (https://github.com/keycloak/keycloak/releases/download/26.8.2/keycloak-26.8.2.zip) | the `.sha1` file next to it |
 | `commons-daemon-1.6.1-bin-windows.zip` | https://archive.apache.org/dist/commons/daemon/binaries/windows/commons-daemon-1.6.1-bin-windows.zip | the SHA-512 pinned in `procrun-release.properties` |
+| `apacheds-2.0.0.AM27.zip`, with its `.sha512`, for ApacheDS | https://directory.apache.org/apacheds/downloads.html (https://archive.apache.org/dist/directory/apacheds/dist/2.0.0.AM27/apacheds-2.0.0.AM27.zip) | the `.sha512` file next to it |
+
+The ApacheDS zip has no download script: get it from the address above.
 
 **Maintainers** of this project get them with the download scripts, which put them in `externals/`, ignored by git:
 
@@ -410,6 +419,112 @@ The `.bat` scripts themselves have not been run on Windows yet. On the first Win
 - **Firewall:** `netsh advfirewall firewall show rule name="Keycloak Keycloak HTTPS"`.
 - **Uninstall:** an uninstall.
 
+## Installing ApacheDS as a Windows service
+
+ApacheDS's own Windows installer runs it with the Tanuki Java Service Wrapper; its zip has no service support at all.
+`deploy-apacheds-service.bat` runs the zip's default instance with procrun instead, as for Keycloak and Tomcat.
+
+### Requirements
+
+- 64-bit Windows 10 1803, Windows Server 2019 or later, and a command prompt opened as Administrator, in 64-bit
+  `cmd.exe`.
+- A 64-bit Java 11 or later, JDK or JRE: `JAVA_HOME`, `/java-home`, or the one `java` on PATH runs, in a folder the
+  service account can read.
+- `deploy-apacheds-service.bat`, `service.bat` and `procrun-release.properties` in the same folder, as in the
+  release. In this repository, the deployer finds `procrun-release.properties` in the parent folder.
+- The two zips: ApacheDS's, with its `.sha512` if you can, and procrun 1.6.1's (see [Getting the two zips](#getting-the-two-zips)).
+
+### Quick start
+
+From the folder of this project's ApacheDS release (`scripts\windows\apacheds\` in this repository), in an
+administrator prompt, with the two zips in `C:\Deploy\`:
+
+```bat
+deploy-apacheds-service.bat C:\Deploy\apacheds-2.0.0.AM27.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
+```
+
+ApacheDS then runs as the service `apacheds-default`, the official installer's name, on `ldap://localhost:10389`.
+The instance is the one the zip ships, which is not for production:
+- the administrator, `uid=admin,ou=system`, has the well-known password `secret`;
+- anonymous access is allowed;
+- LDAP listens on port 10389 and LDAPS on 10636, on every network interface. While Windows Firewall is on, it blocks
+  other computers until a rule lets them in, and the deployer makes none.
+
+Change the administrator password first, with an LDAP client such as Apache Directory Studio: bind to
+`localhost:10389` as `uid=admin,ou=system` with `secret`, and change the `userPassword` of `uid=admin,ou=system`.
+Then configure the instance, in the `ou=config` partition, before letting other computers in.
+
+### Options
+
+```
+deploy-apacheds-service.bat [/java-home DIR] [/heap-min MB] [/heap-max MB]
+    [/startup MODE] [/recovery] [/nostart]
+    APACHEDS_ZIP PROCRUN_ZIP [INSTALL_ROOT] [SERVICE_NAME]
+```
+
+| Option | Effect |
+|---|---|
+| `/java-home DIR` | The Java to use, instead of `JAVA_HOME` or the one on PATH |
+| `/heap-min MB`, `/heap-max MB` | Java heap sizes; by default the JVM's, as with ApacheDS's own launchers |
+| `/startup MODE` | `auto` (default), `delayed` or `manual` |
+| `/recovery` | Windows restarts the service when it fails, as for Keycloak |
+| `/nostart` | Installs the service without starting it |
+| `INSTALL_ROOT` | The folder that receives `apacheds-<version>\` (default: `%ProgramFiles%\ApacheDS`); it may not hold `;` or `#`, on which procrun splits its parameters |
+| `SERVICE_NAME` | Default `apacheds-default`; letters, digits, dots, dashes and underscores; not `apacheds`, `cpappend` or `service`, whose `bin\` scripts the executable would shadow |
+
+### What the deployer does
+
+1. Checks the options, the administrator rights, the service name and Java (11 or later, 64-bit).
+2. Checks the procrun zip against the SHA-512 pinned in `procrun-release.properties`, and the ApacheDS zip against
+   the `.sha512` file next to it, if present, in Apache's format (uppercase groups over several lines) or
+   `sha512sum`'s.
+3. Unzips ApacheDS into `INSTALL_ROOT\apacheds-<version>\`, named after the zip: the 2.0.0.AM27 zip holds a folder
+   named `apacheds-2.0.0.AM28-SNAPSHOT`.
+4. Sets the permissions, by SID: nothing inherited; administrators and SYSTEM have full control; LocalService and
+   users may read the program; only administrators, SYSTEM and LocalService, which may modify it, reach `instances\`.
+   It holds the data, the configuration, which ApacheDS rewrites at its first start, and `run\.shutdown.pwd`, which
+   lets whoever reads it stop the server.
+5. Copies procrun into `bin\` as `apacheds-default.exe` and `apacheds-defaultw.exe`, with its licence and notice,
+   and `service.bat`, then runs `bin\service.bat install`, which renames the executables after another service name.
+6. Sets the recovery actions if asked, starts the service, and waits until ApacheDS listens: until
+   `run\.shutdown.port` appears in the instance.
+
+Exit codes: `0` done; `1` not installed; `3` installed, but ApacheDS stopped while starting.
+
+### The service script: bin\service.bat
+
+`service.bat install|remove [service_name [--rename]] [--user username]`, as Keycloak's and Tomcat's. Its
+environment variables: `APACHEDS_HOME` (default: the folder above `bin\`), `APACHEDS_INSTANCE` (a folder of
+`instances\`; default `default`), `JRE_HOME` or `JAVA_HOME`, `SERVICE_STARTUP_MODE` (default `manual`), `JvmMs` and
+`JvmMx` (default: the JVM's).
+
+The service runs `org.apache.directory.server.UberjarMain` inside procrun, with the instance folder and `start`, and
+the system properties of ApacheDS's `bin\apacheds.bat` and of its installer's `wrapper.conf`, as absolute paths. To
+stop, procrun calls `UberjarMain` with `stop`, which sends the instance's shutdown password to ApacheDS's local
+shutdown port; the JVM ends once ApacheDS has stopped. Not `System.exit`, as for Keycloak: ApacheDS has no shutdown
+hook. As the start method returns, procrun logs "Start method returned before stop method was called" at each
+start: this is expected. Keep the stop timeout above 0, in `apacheds-defaultw.exe`: procrun only waits for the
+stop method then. It runs as `NT AUTHORITY\LocalService`. Logs: the instance's `log\` folder (`apacheds.log`, `procrun.*.log`,
+`<service>-stdout.*.log`, `<service>-stderr.*.log`).
+
+`service.bat remove` stops and removes the service, and keeps ApacheDS's folder and data.
+
+### What was tested
+
+On Linux, with the ApacheDS 2.0.0.AM27 zip (its GPG signature checked against Apache Directory's KEYS), started the
+way the service starts it: absolute paths, another current folder, a space in the path.
+- **Java 11, 17, 21 and 25:** ApacheDS starts in 2 to 7 seconds, with the system properties `service.bat` gives,
+  and the administrator can bind.
+- **Clean stop:** after `UberjarMain stop`, the JVM exits by itself, with code 0, in about half a second, also with
+  start and stop called in one JVM, as procrun does. An entry written before a stop is there after a restart.
+- **Readiness:** ApacheDS writes `run\.shutdown.port` after it starts listening; LDAP answers once the file exists.
+- **procrun:** read in its 1.6.1 source, not run: it attaches the start thread as a non-daemon thread, so the JVM
+  waits for ApacheDS to stop, and it tolerates a start method that returns while the stop timeout is above 0.
+
+The `.bat` scripts have not been run on Windows yet. On the first Windows run, check `bin\apacheds-default.exe
+//PS//apacheds-default`, the instance's `log\` folder, `sc query apacheds-default`, a stop and start, and an
+uninstall.
+
 ## The HTML help
 
 `docs/help.html` is this README as a single web page, with a table of contents, for reading on a server without a
@@ -428,15 +543,19 @@ The generator uses Python's standard library only, and the page needs no network
 |---|---|---|
 | Keycloak (server distribution) | https://www.keycloak.org/downloads | Apache License 2.0 |
 | Apache Commons Daemon procrun 1.6.1 (`prunsrv.exe`, `prunmgr.exe`) | https://commons.apache.org/proper/commons-daemon/ | Apache License 2.0 |
+| Apache Directory Server (ApacheDS) 2.0.0.AM27, zip distribution | https://directory.apache.org/apacheds/downloads.html | Apache License 2.0 |
 
-Neither is stored in this repository: both are downloaded when needed. The Windows deployer copies procrun's
+None is stored in this repository: each is downloaded when needed. The Windows deployer copies procrun's
 `LICENSE.txt` and `NOTICE.txt` next to its executables, as the Apache License asks. See `NOTICE`.
 
-`scripts/windows/keycloak/service.bat` takes its commands, arguments and environment variables from Apache Tomcat's
-`bin\service.bat` (Apache License 2.0), so that Keycloak is managed the same way. Its code is this project's own: no
+`scripts/windows/keycloak/service.bat` and `scripts/windows/apacheds/service.bat` take their commands, arguments and
+environment variables from Apache Tomcat's `bin\service.bat` (Apache License 2.0), so that Keycloak and ApacheDS are
+managed the same way. Their code is this project's own: no
 Tomcat code is copied.
 
 `scripts/windows/keycloak/service.bat` gives Keycloak the Java options of Keycloak's own `bin/kc.bat` (Apache License 2.0).
+`scripts/windows/apacheds/service.bat` gives ApacheDS the system properties of its `bin\apacheds.bat` and of its
+installer's `conf\wrapper.conf` (Apache License 2.0).
 
 ## Releases
 
@@ -448,9 +567,12 @@ Each release on GitHub has one zip per product. Keycloak's, `windows-service-scr
 - `README.txt`, the short instructions;
 - `LICENSE`, which the Apache License asks to give to recipients.
 
-It includes neither Keycloak nor procrun, which the administrator downloads, nor the documentation, which stays
+ApacheDS's, `windows-service-scripts-apacheds-<version>.zip`, holds the same files for ApacheDS:
+`deploy-apacheds-service.bat`, its `service.bat` and `README.txt`, `procrun-release.properties` and `LICENSE`.
+
+None includes the product or procrun, which the administrator downloads, nor the documentation, which stays
 here. To build them, tag the commit `v<version>` and run `scripts/make-release.sh <version>`, which builds every
-product's zip, or `scripts/make-release.sh <version> keycloak` for one; `CHANGELOG.md` lists the
+product's zip, or `scripts/make-release.sh <version> keycloak` for one only; `CHANGELOG.md` lists the
 changes of each version.
 
 ## Licence

@@ -12,6 +12,16 @@ scripts/windows/keycloak/service.bat gives Keycloak the Java options of Keycloak
   License: Apache License 2.0
 
 
+Text from ApacheDS
+------------------
+
+scripts/windows/apacheds/service.bat gives ApacheDS the system properties of ApacheDS's bin/apacheds.bat and
+of its Windows installer's conf/wrapper.conf.
+  Source:  ApacheDS 2.0.0.AM27, apacheds-2.0.0.AM27.zip and apacheds-2.0.0.AM27.exe
+           (https://directory.apache.org/apacheds/downloads.html)
+  License: Apache License 2.0
+
+
 Third-party software used, not included
 ---------------------------------------
 
@@ -35,12 +45,22 @@ Apache Commons Daemon (procrun) 1.6.1
            scripts/windows/keycloak/deploy-keycloak-service.bat installs prunsrv.exe and
            prunmgr.exe, as keycloak.exe and keycloakw.exe, in Keycloak's bin folder, together with
            commons-daemon-LICENSE.txt and commons-daemon-NOTICE.txt.
+           scripts/windows/apacheds/deploy-apacheds-service.bat installs them the same way,
+           as apacheds-default.exe and apacheds-defaultw.exe, in ApacheDS's bin folder.
+
+Apache Directory Server (ApacheDS) 2.0.0.AM27
+  Source:  https://directory.apache.org/apacheds/downloads.html
+           (https://archive.apache.org/dist/directory/apacheds/dist/2.0.0.AM27/apacheds-2.0.0.AM27.zip)
+  License: Apache License 2.0 (LICENSE and NOTICE inside the zip)
+  Use:     downloaded by the administrator (scripts/windows/apacheds/README.txt);
+           scripts/windows/apacheds/deploy-apacheds-service.bat installs it.
 
 Apache Tomcat bin/service.bat (interface only)
   Source:  https://tomcat.apache.org/ (https://github.com/apache/tomcat/blob/main/bin/service.bat)
   License: Apache License 2.0
-  Use:     scripts/windows/keycloak/service.bat takes the same commands, arguments and environment variables,
-           so that Keycloak is managed the way Tomcat is. No Tomcat code or text is copied.
+  Use:     scripts/windows/keycloak/service.bat and scripts/windows/apacheds/service.bat take the same
+           commands, arguments and environment variables, so that Keycloak and ApacheDS are managed the
+           way Tomcat is. No Tomcat code or text is copied.
 
 
 Trademarks

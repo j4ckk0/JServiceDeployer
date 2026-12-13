@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **ApacheDS:** `scripts/windows/apacheds/` deploys Apache Directory Server from its zip and procrun's as a Windows
+  service, with a Tomcat-style `bin\service.bat`: `deploy-apacheds-service.bat [/java-home DIR] [/heap-min MB]
+  [/heap-max MB] [/startup MODE] [/recovery] [/nostart] APACHEDS_ZIP PROCRUN_ZIP [INSTALL_ROOT] [SERVICE_NAME]`.
+  It runs the zip's default instance as shipped, and says to change its administrator password first. Tested on
+  Linux with Java 11, 17, 21 and 25; not yet run on Windows. Its release is
+  `windows-service-scripts-apacheds-<version>.zip`.
 - The Keycloak scripts moved to `scripts/windows/keycloak/`, to make room for other products; the procrun pin,
   `procrun-release.properties`, stays in `scripts/windows/`, shared.
 - Releases have one zip per product. Keycloak's is now `windows-service-scripts-keycloak-<version>.zip`.
