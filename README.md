@@ -5,7 +5,7 @@ Apache Directory Server (ApacheDS) is planned.
 
 For Keycloak: scripts to run it from its official zip: on Linux in development mode, and on
 Windows as a proper service, run by [Apache Commons Daemon procrun](https://commons.apache.org/proper/commons-daemon/procrun.html)
-the way Tomcat and ApacheDS are. Once deployed, the service is managed with a `bin\service.bat` that takes the
+the way Tomcat is. Once deployed, the service is managed with a `bin\service.bat` that takes the
 commands of Apache Tomcat's own `bin\service.bat`.
 
 Two zips go in, downloaded beforehand from their publishers: Keycloak's, from https://www.keycloak.org/downloads,
