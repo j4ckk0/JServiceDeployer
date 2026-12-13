@@ -1,5 +1,5 @@
-Windows Service Scripts for Keycloak
-===================================
+Windows Service Scripts
+=======================
 
 Deploys Keycloak(TM) as a Windows service, run by Apache Commons Daemon procrun.
 
@@ -36,7 +36,7 @@ Deploys Keycloak(TM) as a Windows service, run by Apache Commons Daemon procrun.
 To remove the service:
      "C:\Program Files\Keycloak\keycloak-26.8.2\bin\service.bat" remove
 
-Documentation: https://github.com/j4ckk0/windows-service-scripts-for-keycloak
+Documentation: https://github.com/j4ckk0/windows-service-scripts
 
 Licensed under the Apache License 2.0 (see LICENSE). Keycloak is a trademark of its respective owner;
 Apache Commons Daemon is a trademark of The Apache Software Foundation; Windows is a trademark of

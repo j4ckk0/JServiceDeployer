@@ -13,9 +13,9 @@ You download two zips, in step 1. On the server:
 - 64-bit Windows Server 2019, Windows 10 1803, or later, and an administrator account.
 - A 64-bit Java 21 or later, JDK or JRE, installed in a folder every account can read, such as `C:\Program Files\...`.
   Keycloak is a Java program; the deployer finds the installed Java by itself.
-- This project's release, `windows-service-scripts-for-keycloak-<version>.zip`, from
-  https://github.com/j4ckk0/windows-service-scripts-for-keycloak/releases, unzipped into `C:\Deploy\`. It creates
-  `C:\Deploy\windows-service-scripts-for-keycloak-<version>\`, with the deployer, `service.bat`,
+- This project's release, `windows-service-scripts-<version>.zip`, from
+  https://github.com/j4ckk0/windows-service-scripts/releases, unzipped into `C:\Deploy\`. It creates
+  `C:\Deploy\windows-service-scripts-<version>\`, with the deployer, `service.bat`,
   `procrun-release.properties`, a short `README.txt` and `LICENSE`.
 
 ## Step 1: download the two zips
@@ -53,7 +53,7 @@ Open a command prompt **as Administrator** (right-click, "Run as administrator")
 give the deployer the two zips. Replace `<version>` with the release's:
 
 ```bat
-cd /d C:\Deploy\windows-service-scripts-for-keycloak-<version>
+cd /d C:\Deploy\windows-service-scripts-<version>
 deploy-keycloak-service.bat C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
 ```
 
@@ -167,7 +167,7 @@ rmdir /s "C:\Program Files\Keycloak\keycloak-26.8.2"
 Then run the deployer with your files, from the release's folder. With PEM files:
 
 ```bat
-cd /d C:\Deploy\windows-service-scripts-for-keycloak-<version>
+cd /d C:\Deploy\windows-service-scripts-<version>
 deploy-keycloak-service.bat ^
   /conf C:\Deploy\keycloak.conf ^
   /cert C:\Deploy\server.crt.pem /key C:\Deploy\server.key.pem ^

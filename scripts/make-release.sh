@@ -6,10 +6,10 @@
 # Keycloak nor procrun is included: the administrator downloads them (see README.txt).
 #
 # Usage: scripts/make-release.sh VERSION     e.g. 1.0.1, for the tag v1.0.1
-# Output: dist/windows-service-scripts-for-keycloak-VERSION.zip and its .sha256 file.
+# Output: dist/windows-service-scripts-VERSION.zip and its .sha256 file.
 set -euo pipefail
 
-readonly NAME="windows-service-scripts-for-keycloak"
+readonly NAME="windows-service-scripts"
 readonly CONTENT=(scripts/windows/deploy-keycloak-service.bat scripts/windows/service.bat
                   scripts/windows/procrun-release.properties scripts/windows/README.txt LICENSE)
 

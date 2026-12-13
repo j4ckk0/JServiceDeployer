@@ -109,7 +109,7 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
 <p>Every option, and other setups, are in the project's <code>README.md</code>. Versions below are those of this guide: Keycloak 26.8.2 and procrun 1.6.1. Use yours.</p>
 <h2 id="what-you-need"><a class="anchor" href="#what-you-need">What you need</a></h2>
 <p>You download two zips, in step 1. On the server:</p>
-<ul><li>64-bit Windows Server 2019, Windows 10 1803, or later, and an administrator account.</li><li>A 64-bit Java 21 or later, JDK or JRE, installed in a folder every account can read, such as <code>C:\Program Files\...</code>. Keycloak is a Java program; the deployer finds the installed Java by itself.</li><li>This project's release, <code>windows-service-scripts-for-keycloak-&lt;version&gt;.zip</code>, from <a href="https://github.com/j4ckk0/windows-service-scripts-for-keycloak/releases">https://github.com/j4ckk0/windows-service-scripts-for-keycloak/releases</a>, unzipped into <code>C:\Deploy\</code>. It creates <code>C:\Deploy\windows-service-scripts-for-keycloak-&lt;version&gt;\</code>, with the deployer, <code>service.bat</code>, <code>procrun-release.properties</code>, a short <code>README.txt</code> and <code>LICENSE</code>.</li></ul>
+<ul><li>64-bit Windows Server 2019, Windows 10 1803, or later, and an administrator account.</li><li>A 64-bit Java 21 or later, JDK or JRE, installed in a folder every account can read, such as <code>C:\Program Files\...</code>. Keycloak is a Java program; the deployer finds the installed Java by itself.</li><li>This project's release, <code>windows-service-scripts-&lt;version&gt;.zip</code>, from <a href="https://github.com/j4ckk0/windows-service-scripts/releases">https://github.com/j4ckk0/windows-service-scripts/releases</a>, unzipped into <code>C:\Deploy\</code>. It creates <code>C:\Deploy\windows-service-scripts-&lt;version&gt;\</code>, with the deployer, <code>service.bat</code>, <code>procrun-release.properties</code>, a short <code>README.txt</code> and <code>LICENSE</code>.</li></ul>
 <h2 id="step-1-download-the-two-zips"><a class="anchor" href="#step-1-download-the-two-zips">Step 1: download the two zips</a></h2>
 <p>The deployer works from two zips, which you download from their publishers: Keycloak's, and procrun's, the Apache Commons Daemon program that runs Keycloak as a service. Put them in one folder on the server, for instance <code>C:\Deploy\</code>. If the server has no Internet access, download them on another computer and copy them over: the deployer itself downloads nothing.</p>
 <p><strong>Keycloak:</strong> from <a href="https://www.keycloak.org/downloads">https://www.keycloak.org/downloads</a>, the server zip, <code>keycloak-26.8.2.zip</code> for the version of this guide. It links to the release on GitHub, from which you also need the <code>.sha1</code> file:</p>
@@ -124,7 +124,7 @@ C:\Deploy\keycloak-26.8.2.zip.sha1
 C:\Deploy\commons-daemon-1.6.1-bin-windows.zip</code></pre>
 <h2 id="step-2-run-the-deployer"><a class="anchor" href="#step-2-run-the-deployer">Step 2: run the deployer</a></h2>
 <p>Open a command prompt <strong>as Administrator</strong> (right-click, "Run as administrator"). Go to the release's folder, and give the deployer the two zips. Replace <code>&lt;version&gt;</code> with the release's:</p>
-<pre data-lang="bat"><code>cd /d C:\Deploy\windows-service-scripts-for-keycloak-&lt;version&gt;
+<pre data-lang="bat"><code>cd /d C:\Deploy\windows-service-scripts-&lt;version&gt;
 deploy-keycloak-service.bat C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip</code></pre>
 <p>The deployer checks the zips and Java before it changes anything. A problem stops it with an <code>ERROR:</code> line, and nothing is installed: see <a href="#if-something-goes-wrong">If something goes wrong</a>. Then it:</p>
 <ol><li>unzips Keycloak into <code>C:\Program Files\Keycloak\keycloak-26.8.2</code>;</li><li>sets the permissions;</li><li>configures a trial setup;</li><li>builds Keycloak;</li><li>installs the service <code>Keycloak</code>, started automatically with Windows;</li><li>starts it.</li></ol>
@@ -172,7 +172,7 @@ db-password=the-database-password</code></pre>
 <pre data-lang="bat"><code>&quot;C:\Program Files\Keycloak\keycloak-26.8.2\bin\service.bat&quot; remove
 rmdir /s &quot;C:\Program Files\Keycloak\keycloak-26.8.2&quot;</code></pre>
 <p>Then run the deployer with your files, from the release's folder. With PEM files:</p>
-<pre data-lang="bat"><code>cd /d C:\Deploy\windows-service-scripts-for-keycloak-&lt;version&gt;
+<pre data-lang="bat"><code>cd /d C:\Deploy\windows-service-scripts-&lt;version&gt;
 deploy-keycloak-service.bat ^
   /conf C:\Deploy\keycloak.conf ^
   /cert C:\Deploy\server.crt.pem /key C:\Deploy\server.key.pem ^

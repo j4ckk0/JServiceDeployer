@@ -1,4 +1,4 @@
-Windows Service Scripts for Keycloak
+Windows Service Scripts
 Copyright 2026 j4ckk0
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
@@ -46,6 +46,6 @@ Apache Tomcat bin/service.bat (interface only)
 Trademarks
 ----------
 
-Keycloak(TM) is a trademark of its respective owner. Apache, Apache Commons, Commons Daemon and Tomcat are
-trademarks of The Apache Software Foundation. Windows is a trademark of Microsoft Corporation. This project
+Keycloak(TM) is a trademark of its respective owner. Apache, Apache Commons, Commons Daemon, Apache Directory,
+ApacheDS and Tomcat are trademarks of The Apache Software Foundation. Windows is a trademark of Microsoft Corporation. This project
 is an independent work, not affiliated with, endorsed or sponsored by any of them.

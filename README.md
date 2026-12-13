@@ -1,6 +1,9 @@
-# Windows Service Scripts for Keycloak
+# Windows Service Scripts
 
-Scripts to run [Keycloak™](https://www.keycloak.org/) from its official zip: on Linux in development mode, and on
+Scripts that run Java servers as Windows services. Today they cover [Keycloak™](https://www.keycloak.org/);
+Apache Directory Server (ApacheDS) is planned.
+
+For Keycloak: scripts to run it from its official zip: on Linux in development mode, and on
 Windows as a proper service, run by [Apache Commons Daemon procrun](https://commons.apache.org/proper/commons-daemon/procrun.html)
 the way Tomcat and ApacheDS are. Once deployed, the service is managed with a `bin\service.bat` that takes the
 commands of Apache Tomcat's own `bin\service.bat`.
@@ -435,7 +438,7 @@ Tomcat code is copied.
 
 ## Releases
 
-Each release on GitHub has a zip, `windows-service-scripts-for-keycloak-<version>.zip`, with only what deploys
+Each release on GitHub has a zip, `windows-service-scripts-<version>.zip` (`windows-service-scripts-for-keycloak-1.0.0.zip` for 1.0.0), with only what deploys
 Keycloak, in one folder:
 - `deploy-keycloak-service.bat`;
 - `service.bat`, which the deployer installs into Keycloak's `bin\`;
@@ -453,6 +456,6 @@ This project is licensed under the [Apache License 2.0](LICENSE). See `NOTICE` f
 
 ## Trademarks
 
-Keycloak™ is a trademark of its respective owner. Apache, Apache Commons, Commons Daemon and Tomcat are trademarks of
-the Apache Software Foundation. Windows is a trademark of Microsoft Corporation. This project is an independent work,
+Keycloak™ is a trademark of its respective owner. Apache, Apache Commons, Commons Daemon, Apache Directory, ApacheDS and
+Tomcat are trademarks of the Apache Software Foundation. Windows is a trademark of Microsoft Corporation. This project is an independent work,
 not affiliated with, endorsed or sponsored by any of them; it names them only to say what it works with.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="scripts/generate-help.py">
-<title>Windows Service Scripts for Keycloak - help</title>
+<title>Windows Service Scripts - help</title>
 <style>
 :root {
   --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --soft: #f6f8fa;
@@ -84,7 +84,7 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
 <body>
 <div class="layout">
 <nav aria-label="Contents">
-<p class="project">Windows Service Scripts for Keycloak</p>
+<p class="project">Windows Service Scripts</p>
 <ol>
 <li class="level-2"><a href="#the-scripts">The scripts</a></li>
 <li class="level-2"><a href="#getting-the-two-zips">Getting the two zips</a></li>
@@ -111,10 +111,11 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
 </nav>
 <main>
 <header>
-<h1>Windows Service Scripts for Keycloak</h1>
+<h1>Windows Service Scripts</h1>
 <p>Help, generated from README.md</p>
 </header>
-<p>Scripts to run <a href="https://www.keycloak.org/">Keycloak™</a> from its official zip: on Linux in development mode, and on Windows as a proper service, run by <a href="https://commons.apache.org/proper/commons-daemon/procrun.html">Apache Commons Daemon procrun</a> the way Tomcat and ApacheDS are. Once deployed, the service is managed with a <code>bin\service.bat</code> that takes the commands of Apache Tomcat's own <code>bin\service.bat</code>.</p>
+<p>Scripts that run Java servers as Windows services. Today they cover <a href="https://www.keycloak.org/">Keycloak™</a>; Apache Directory Server (ApacheDS) is planned.</p>
+<p>For Keycloak: scripts to run it from its official zip: on Linux in development mode, and on Windows as a proper service, run by <a href="https://commons.apache.org/proper/commons-daemon/procrun.html">Apache Commons Daemon procrun</a> the way Tomcat and ApacheDS are. Once deployed, the service is managed with a <code>bin\service.bat</code> that takes the commands of Apache Tomcat's own <code>bin\service.bat</code>.</p>
 <p>Two zips go in, downloaded beforehand from their publishers: Keycloak's, from <a href="https://www.keycloak.org/downloads">https://www.keycloak.org/downloads</a>, and procrun's, from Apache Commons Daemon. Both are third-party components, which this project never stores or ships: the Windows deployer takes them, with a Java 21+, to install the service. Its options cover the usual production needs: HTTPS certificates or keystores, trusted CAs, client certificates (mutual TLS), ports, firewall rules, a reverse proxy, Java memory and Windows service settings.</p>
 <p><strong>To deploy on Windows, follow <a href="docs/HOWTO.md">docs/HOWTO.md</a></strong>: a step-by-step guide for one typical production setup. This README is the reference: every script, option and limit.</p>
 <h2 id="the-scripts"><a class="anchor" href="#the-scripts">The scripts</a></h2>
@@ -233,13 +234,13 @@ service.bat install</code></pre>
 <p><code>scripts/windows/service.bat</code> takes its commands, arguments and environment variables from Apache Tomcat's <code>bin\service.bat</code> (Apache License 2.0), so that Keycloak is managed the same way. Its code is this project's own: no Tomcat code is copied.</p>
 <p><code>scripts/windows/service.bat</code> gives Keycloak the Java options of Keycloak's own <code>bin/kc.bat</code> (Apache License 2.0).</p>
 <h2 id="releases"><a class="anchor" href="#releases">Releases</a></h2>
-<p>Each release on GitHub has a zip, <code>windows-service-scripts-for-keycloak-&lt;version&gt;.zip</code>, with only what deploys Keycloak, in one folder:</p>
+<p>Each release on GitHub has a zip, <code>windows-service-scripts-&lt;version&gt;.zip</code> (<code>windows-service-scripts-for-keycloak-1.0.0.zip</code> for 1.0.0), with only what deploys Keycloak, in one folder:</p>
 <ul><li><code>deploy-keycloak-service.bat</code>;</li><li><code>service.bat</code>, which the deployer installs into Keycloak's <code>bin\</code>;</li><li><code>procrun-release.properties</code>, procrun's pinned checksum;</li><li><code>README.txt</code>, the short instructions;</li><li><code>LICENSE</code>, which the Apache License asks to give to recipients.</li></ul>
 <p>It includes neither Keycloak nor procrun, which the administrator downloads, nor the documentation, which stays here. To build one, tag the commit <code>v&lt;version&gt;</code> and run <code>scripts/make-release.sh &lt;version&gt;</code>; <code>CHANGELOG.md</code> lists the changes of each version.</p>
 <h2 id="licence"><a class="anchor" href="#licence">Licence</a></h2>
 <p>This project is licensed under the <a href="LICENSE">Apache License 2.0</a>. See <code>NOTICE</code> for its attributions.</p>
 <h2 id="trademarks"><a class="anchor" href="#trademarks">Trademarks</a></h2>
-<p>Keycloak™ is a trademark of its respective owner. Apache, Apache Commons, Commons Daemon and Tomcat are trademarks of the Apache Software Foundation. Windows is a trademark of Microsoft Corporation. This project is an independent work, not affiliated with, endorsed or sponsored by any of them; it names them only to say what it works with.</p>
+<p>Keycloak™ is a trademark of its respective owner. Apache, Apache Commons, Commons Daemon, Apache Directory, ApacheDS and Tomcat are trademarks of the Apache Software Foundation. Windows is a trademark of Microsoft Corporation. This project is an independent work, not affiliated with, endorsed or sponsored by any of them; it names them only to say what it works with.</p>
 <footer>Generated from README.md by scripts/generate-help.py: edit README.md, not this page.</footer>
 </main>
 </div>
