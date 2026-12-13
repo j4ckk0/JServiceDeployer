@@ -119,8 +119,11 @@ Invoke-Scenario 'PostgreSQL, first administrator, health, metrics, recovery, del
     Assert-ServiceRunning 'KeycloakCI'
     Wait-Until { Test-Ready } 180 'health/ready on port 9000'
     Get-Token 'ciadmin' $AdminPassword
-    $metrics = Invoke-WebRequest -UseBasicParsing -Uri 'http://localhost:9000/metrics'
-    if ($metrics.Content -notmatch 'jvm_') { Fail 'No JVM metrics on port 9000' }
+    # Saved to a file and searched there: PowerShell 5.1 gives the content of a type it does not know
+    # as text, such as the metrics format, as bytes. The file is kept with the logs.
+    $metricsFile = Join-Path $Logs 'keycloak-options-metrics.txt'
+    Invoke-WebRequest -UseBasicParsing -Uri 'http://localhost:9000/metrics' -OutFile $metricsFile
+    if (-not (Select-String -LiteralPath $metricsFile -Pattern 'jvm_' -SimpleMatch -Quiet)) { Fail "No JVM metrics on port 9000: see $metricsFile" }
     # Keycloak's tables are in PostgreSQL, so it used the external database.
     $realms = & "$env:PGBIN\psql.exe" -h 127.0.0.1 -U postgres -d keycloak -t -A -c 'SELECT count(*) FROM realm' | Select-Object -First 1
     if ($LASTEXITCODE -ne 0 -or [int]"$realms" -lt 1) { Fail "No realm in PostgreSQL: $realms" }
