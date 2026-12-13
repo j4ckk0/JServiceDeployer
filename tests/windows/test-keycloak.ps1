@@ -125,8 +125,12 @@ Invoke-Scenario 'PostgreSQL, first administrator, health, metrics, recovery, del
     Invoke-WebRequest -UseBasicParsing -Uri 'http://localhost:9000/metrics' -OutFile $metricsFile
     if (-not (Select-String -LiteralPath $metricsFile -Pattern 'jvm_' -SimpleMatch -Quiet)) { Fail "No JVM metrics on port 9000: see $metricsFile" }
     # Keycloak's tables are in PostgreSQL, so it used the external database.
-    $realms = & "$env:PGBIN\psql.exe" -h 127.0.0.1 -U postgres -d keycloak -t -A -c 'SELECT count(*) FROM realm' | Select-Object -First 1
-    if ($LASTEXITCODE -ne 0 -or [int]"$realms" -lt 1) { Fail "No realm in PostgreSQL: $realms" }
+    # The whole output first: Select-Object -First in the pipeline would stop psql, and its exit code.
+    $output = & "$env:PGBIN\psql.exe" -h 127.0.0.1 -U postgres -d keycloak -t -A -c 'SELECT count(*) FROM realm'
+    $psqlCode = $LASTEXITCODE
+    $realms = "$($output | Select-Object -First 1)".Trim()
+    if ($psqlCode -ne 0) { Fail "psql exited with $psqlCode reading the realms: $output" }
+    if ([int]$realms -lt 1) { Fail "No realm in PostgreSQL: $realms" }
     Assert-Recovery 'KeycloakCI'
     $config = (& sc.exe qc 'KeycloakCI') -join "`n"
     if ($config -notmatch 'DELAYED') { Fail "KeycloakCI is not a delayed automatic start: $config" }
