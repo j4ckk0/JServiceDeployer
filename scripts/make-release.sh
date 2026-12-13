@@ -5,7 +5,7 @@
 # committed files only: what deploys Keycloak, in one folder, with README.txt and LICENSE. Neither
 # Keycloak nor procrun is included: the administrator downloads them (see README.txt).
 #
-# Usage: scripts/make-release.sh VERSION     e.g. 0.1.0, for the tag v0.1.0
+# Usage: scripts/make-release.sh VERSION     e.g. 1.0.1, for the tag v1.0.1
 # Output: dist/windows-service-scripts-for-keycloak-VERSION.zip and its .sha256 file.
 set -euo pipefail
 
@@ -15,7 +15,7 @@ readonly CONTENT=(scripts/windows/deploy-keycloak-service.bat scripts/windows/se
 
 version="${1:-}"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || {
-    echo "usage: $0 VERSION   (e.g. 0.1.0, for the tag v0.1.0)" >&2; exit 1; }
+    echo "usage: $0 VERSION   (e.g. 1.0.1, for the tag v1.0.1)" >&2; exit 1; }
 tag="v${version}"
 
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
