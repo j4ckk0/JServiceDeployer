@@ -114,7 +114,7 @@ deploy-keycloak-service.bat C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daem
 This installs Keycloak into `C:\Program Files\Keycloak\keycloak-26.8.2` as the service `Keycloak`, and starts it,
 in a **trial setup**: with none of `/conf`, `/cert`, `/keystore` and `/hostname`, the deployer configures:
 - plain HTTP on port 8080, without a fixed hostname;
-- the embedded database, in `data\h2\`.
+- the embedded database, in `data\h2\`, unless `/db` is given.
 
 Windows Firewall keeps it local unless `/firewall-http` opens it. The admin console is at
 http://localhost:8080/admin, on the server. The deployer marks the setup "not for production", and refuses
@@ -164,6 +164,14 @@ if it fails:
 deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /heap-max 2048 /startup delayed /recovery /firewall C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
 ```
 
+**With a PostgreSQL database and a first administrator**, health checks and metrics on the management port. The
+deployer asks for the database password and for the administrator's, or takes them from `KC_DB_PASSWORD` and
+`KC_BOOTSTRAP_ADMIN_PASSWORD`:
+
+```bat
+deploy-keycloak-service.bat /hostname https://sso.example.com /keystore C:\Config\server.p12 /db postgres /db-host db.example.com /db-name keycloak /db-username keycloak /admin-user admin /health-enabled /metrics-enabled /firewall C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
+```
+
 **A second instance** in another folder, under another service name, installed but not started:
 
 ```bat
@@ -197,6 +205,41 @@ already sets stops the deployer with an error, and nothing changes.
 | `/hostname NAME` | Sets `hostname`: the hostname, or full URL, at which Keycloak is reached |
 | `/http-enabled` | Sets `http-enabled=true`: plain HTTP, for instance behind a reverse proxy |
 | `/proxy-headers MODE` | Sets `proxy-headers`: `forwarded` or `xforwarded`, the headers the reverse proxy sends |
+| `/proxy-trusted-addresses "LIST"` | Sets `proxy-trusted-addresses`: the addresses or CIDR ranges, separated by commas, of the reverse proxies whose headers Keycloak trusts. Needs `/proxy-headers`, or `proxy-headers` in the `/conf` file |
+| `/hostname-admin URL` | Sets `hostname-admin`: a separate URL for the admin console. Needs the hostname as a URL, such as `https://sso.example.com`, from `/hostname` or the `/conf` file: Keycloak refuses to start otherwise |
+| `/health-enabled` | Sets `health-enabled=true`: `/health`, `/health/live` and `/health/ready` on the management port |
+| `/metrics-enabled` | Sets `metrics-enabled=true`: `/metrics` on the management port |
+| `/features "LIST"` | Sets `features`: Keycloak features to enable, separated by commas, such as `"token-exchange,admin-fine-grained-authz"` |
+| `/features-disabled "LIST"` | Sets `features-disabled`: features to disable |
+| `/provider FILE` | Copies a provider or JDBC driver `.jar` into `providers\`, before the build. Repeatable |
+
+Quote values that hold commas: cmd splits arguments at unquoted commas.
+
+#### Database
+
+Without `/db`, Keycloak uses its embedded H2 database, in `data\h2`, which is not for production.
+
+| Option | Meaning |
+|---|---|
+| `/db VENDOR` | Sets `db`: `postgres`, `mariadb`, `mysql`, `mssql` or `oracle`. Keycloak's zip has the JDBC drivers of all but Oracle: give Oracle's with `/provider` |
+| `/db-url URL` | Sets `db-url`, the full JDBC URL. Quote it |
+| `/db-host HOST`, `/db-port PORT`, `/db-name NAME` | Set `db-url-host`, `db-url-port` and `db-url-database` instead, each optional: Keycloak builds the URL, with its defaults for what is not given |
+| `/db-username USER` | Sets `db-username`, and `db-password`, which comes from `KC_DB_PASSWORD` if set, otherwise from a hidden prompt |
+
+The options need `/db`, and the `/conf` file must not set any `db` option. The URL, user name and password are
+written as given: the deployer doubles each `\` and `$` in `conf\keycloak.conf`, so that Keycloak reads them back
+unchanged. It refuses a `\` just before a `$`, and a leading or trailing space, which `keycloak.conf` cannot hold.
+`conf\` is readable by Administrators, SYSTEM and the service only.
+
+#### First administrator
+
+| Option | Meaning |
+|---|---|
+| `/admin-user NAME` | Runs `kc.bat bootstrap-admin user --username NAME` after the build and before the first start, so that Keycloak creates the master realm with this temporary administrator. Its password comes from `KC_BOOTSTRAP_ADMIN_PASSWORD` if set, otherwise from Keycloak's own prompt |
+
+The administrator is temporary: log in with it, then create a permanent one, as the admin console asks. If
+`bootstrap-admin` fails, the deployer warns and goes on: create the administrator by hand, as
+[After the installation](#after-the-installation) explains.
 
 #### HTTPS certificate
 
@@ -270,15 +313,16 @@ minimum with it, and `/heap-min` above 512 raises the maximum.
    runs. Administrators and SYSTEM get full control; the service account, `NT AUTHORITY\LocalService`, and users may
    read. `data\`, which holds the database with its keys and secrets, and the logs, and `conf\`, which holds
    passwords and keys, are for Administrators, SYSTEM and the service only; the service may write in `data\`.
-5. Installs the configuration: the `/conf` file, certificates, keystore, trusted certificates and client CAs, and
-   the lines the options set, each under a comment in `conf\keycloak.conf`.
+5. Installs the configuration: the `/conf` file, certificates, keystore, trusted certificates, client CAs and
+   providers, and the lines the options set, each under a comment in `conf\keycloak.conf`.
 6. Copies procrun into `bin\` as `keycloak.exe`, its settings window as `keycloakw.exe`, with procrun's licence
    and notice next to them, and `service.bat`.
 7. Runs `bin\service.bat install SERVICE_NAME`, which runs `kc.bat build`, so that the service can run
    `start --optimized`, and installs the service. With a service name other than `Keycloak`, it adds `--rename`,
    which names the executables after the service.
-8. Creates the firewall rules and recovery settings asked for.
-9. Starts the service, unless `/nostart` is given, and waits up to 3 minutes for Keycloak to log that it started.
+8. With `/admin-user`, creates the temporary administrator, before Keycloak's first start.
+9. Creates the firewall rules and recovery settings asked for.
+10. Starts the service, unless `/nostart` is given, and waits up to 3 minutes for Keycloak to log that it started.
 
 If a step fails before the service exists, the deployer removes the Keycloak folder it created.
 
@@ -297,7 +341,8 @@ Keycloak.
 
 ### After the installation
 
-**The first administrator.** Stop the service, create the administrator, then start the service again. From an
+**The first administrator**, unless `/admin-user` created it. Stop the service, create the administrator, then start
+the service again. From an
 administrator prompt, as `conf\` is readable by administrators only:
 
 ```bat
@@ -397,8 +442,9 @@ them. In this repository, `scripts/windows/keycloak/undeploy-keycloak-service.ba
   limit its firewall rule to the proxy's address, in `wf.msc`.
 - **Other Keycloak versions.** The Java options are those of Keycloak 26.8.2's `kc.bat`. Compare them with
   `bin\kc.bat` when installing another version.
-- **Not covered.** Database settings and the service account: set the database in `/conf`; the service runs as
-  `NT AUTHORITY\LocalService`, which `keycloakw.exe` can change, along with the folder permissions.
+- **Not covered.** The service account: the service runs as `NT AUTHORITY\LocalService`, which `keycloakw.exe` can
+  change, along with the folder permissions. Database settings beyond the vendor, URL and user, such as the pool
+  size or the schema: set them in `/conf`, without the `/db` options.
 
 ### What was tested
 
@@ -409,7 +455,12 @@ files the deployer produces:
 - trusted certificates, and client certificates in both modes;
 - the management interface's own client authentication, and its port;
 - the reverse proxy setup;
-- the PowerShell keystore password code, under PowerShell 7.
+- the PowerShell keystore password code, under PowerShell 7;
+- the database lines: an awkward password read back by H2, and a URL and user name read back by
+  `kc.sh show-config`, as given;
+- `bootstrap-admin` with the password passed as the deployer passes it, then a token for that administrator;
+- health checks, metrics, features, `proxy-trusted-addresses` and `hostname-admin`: Keycloak starts with them, and
+  `/metrics` answers. A real external database was not tested.
 
 The `.bat` scripts themselves have not been run on Windows yet. On the first Windows run, check:
 - **Stored settings:** `bin\keycloak.exe //PS//Keycloak` prints what procrun stored.
@@ -452,18 +503,45 @@ The instance is the one the zip ships, which is not for production:
 
 Change the administrator password first, with an LDAP client such as Apache Directory Studio: bind to
 `localhost:10389` as `uid=admin,ou=system` with `secret`, and change the `userPassword` of `uid=admin,ou=system`.
-Then configure the instance, in the `ou=config` partition, before letting other computers in.
+Then configure the instance, in the `ou=config` partition, before letting other computers in. Or let the deployer
+do it, with the options below.
+
+**A setup for other computers**: anonymous access off, LDAPS with your certificate, a new administrator password,
+asked for twice or taken from `APACHEDS_ADMIN_PASSWORD`, and both ports open in Windows Firewall:
+
+```bat
+deploy-apacheds-service.bat /no-anonymous /keystore C:\Config\ldap.p12 /admin-password /firewall /firewall-ldaps /startup auto /recovery C:\Deploy\apacheds-2.0.0.AM27.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
+```
+
+**For local applications only**, on the standard LDAP port:
+
+```bat
+deploy-apacheds-service.bat /bind-address 127.0.0.1 /ldap-port 389 /no-anonymous /admin-password C:\Deploy\apacheds-2.0.0.AM27.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
+```
 
 ### Options
 
 ```
-deploy-apacheds-service.bat [/java-home DIR] [/heap-min MB] [/heap-max MB]
+deploy-apacheds-service.bat [/config FILE] [/ldap-port PORT] [/ldaps-port PORT]
+    [/bind-address ADDRESS] [/no-anonymous] [/keystore FILE] [/admin-password]
+    [/firewall] [/firewall-ldaps] [/java-home DIR] [/heap-min MB] [/heap-max MB]
     [/startup MODE] [/recovery] [/nostart]
     APACHEDS_ZIP PROCRUN_ZIP [INSTALL_ROOT] [SERVICE_NAME]
 ```
 
+The configuration options edit the instance's `conf\config.ldif` before ApacheDS's first start, which moves it into
+the `ou=config` partition: later changes go through an LDAP client. The zip's file is kept as `config.ldif.orig`.
+
 | Option | Effect |
 |---|---|
+| `/config FILE` | Installs `FILE`, a complete ApacheDS `config.ldif`, in place of the zip's. The other options then edit it |
+| `/ldap-port PORT`, `/ldaps-port PORT` | Sets `ads-systemport` of the LDAP and LDAPS transports (defaults: 10389 and 10636) |
+| `/bind-address ADDRESS` | Sets `ads-transportaddress` of both transports: the one address they listen on, such as `127.0.0.1` (default: `0.0.0.0`, every interface) |
+| `/no-anonymous` | Sets `ads-dsallowanonymousaccess: FALSE`: anonymous binds and searches are refused |
+| `/keystore FILE` | LDAPS certificate and key: a `.p12`, `.pfx` or `.jks` keystore, with one key entry whose password is the keystore's. Copied as `conf\ldaps.p12` or `conf\ldaps.jks`, and set as `ads-keystoreFile`. Its password comes from `APACHEDS_KEYSTORE_PASSWORD` if set, otherwise from a hidden prompt; it is checked with `keytool`, and written in base64 as `ads-certificatePassword` |
+| `/admin-password` | Once ApacheDS listens, binds as `uid=admin,ou=system` with `secret`, replaces its `userPassword`, and checks that the new password binds and `secret` no longer does. The password comes from `APACHEDS_ADMIN_PASSWORD` if set, otherwise from two hidden prompts, asked at the start of the deployment; it may not be `secret`. Needs the service started |
+| `/firewall` | Opens the LDAP port in Windows Firewall, for the service's program only, once the password is changed. Needs `/admin-password` and an address other than the loopback |
+| `/firewall-ldaps` | Opens the LDAPS port the same way |
 | `/java-home DIR` | The Java to use, instead of `JAVA_HOME` or the one on PATH |
 | `/heap-min MB`, `/heap-max MB` | Java heap sizes; by default the JVM's, as with ApacheDS's own launchers |
 | `/startup MODE` | `auto` (default), `delayed` or `manual` |
@@ -486,10 +564,17 @@ deploy-apacheds-service.bat [/java-home DIR] [/heap-min MB] [/heap-max MB]
    lets whoever reads it stop the server.
 5. Copies procrun into `bin\` as `apacheds-default.exe` and `apacheds-defaultw.exe`, with its licence and notice,
    and `service.bat`, then runs `bin\service.bat install`, which renames the executables after another service name.
-6. Sets the recovery actions if asked, starts the service, and waits until ApacheDS listens: until
+6. Installs the `/config` file and keystore, and edits `config.ldif` as the options ask.
+7. Sets the recovery actions if asked, starts the service, and waits until ApacheDS listens: until
    `run\.shutdown.port` appears in the instance.
+8. With `/admin-password`, changes the administrator password over LDAP, then creates the firewall rules asked for.
+   They are named `ApacheDS <SERVICE_NAME> LDAP` and `ApacheDS <SERVICE_NAME> LDAPS`; `service.bat remove` keeps
+   them. Remove them with `netsh advfirewall firewall delete rule name="ApacheDS apacheds-default LDAP"`, and the
+   same for `LDAPS`.
 
-Exit codes: `0` done; `1` not installed; `3` installed, but ApacheDS stopped while starting.
+Exit codes: `0` done; `1` not installed; `3` installed, but ApacheDS stopped while starting; `4` running, or not
+listening yet after 2 minutes, but `/admin-password` could not change the administrator password, which is still
+`secret`; no firewall rule was made.
 
 ### The service script: bin\service.bat
 
@@ -520,6 +605,14 @@ way the service starts it: absolute paths, another current folder, a space in th
 - **Readiness:** ApacheDS writes `run\.shutdown.port` after it starts listening; LDAP answers once the file exists.
 - **procrun:** read in its 1.6.1 source, not run: it attaches the start thread as a non-daemon thread, so the JVM
   waits for ApacheDS to stop, and it tolerates a start method that returns while the stop timeout is above 0.
+- **Configuration options:** the deployer's PowerShell code, run under PowerShell 7, edited the zip's `config.ldif`
+  for the ports, the address, anonymous access and the keystore, and refused a missing entry, a repeated attribute
+  and a missing attribute. ApacheDS then listened on the new ports and address only, served the keystore's
+  certificate on LDAPS, and refused anonymous searches. It refused a wrong keystore password.
+- **Administrator password:** the deployer's PowerShell code, under PowerShell 7, replaced `secret` with an awkward
+  password (spaces, quotes, `$`, `&`, `%`, a non-ASCII letter). Java's LDAP client then confirmed that the new
+  password binds and `secret` no longer does, also after a restart. A second run exits with code 5, as does a
+  wrong port. On Linux, PowerShell cannot encrypt the stored password with DPAPI; that part runs only on Windows.
 
 The `.bat` scripts have not been run on Windows yet. On the first Windows run, check `bin\apacheds-default.exe
 //PS//apacheds-default`, the instance's `log\` folder, `sc query apacheds-default`, a stop and start, and an

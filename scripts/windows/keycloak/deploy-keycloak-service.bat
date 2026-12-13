@@ -63,6 +63,23 @@ set "HEAP_MIN="
 set "HEAP_MAX="
 set "STARTUP="
 set "RECOVERY="
+set "DB_VENDOR="
+set "DB_HOST="
+set "DB_PORT="
+set "DB_NAME="
+set "DB_URL_GIVEN="
+set "DB_USER_GIVEN="
+set "ADMIN_USER="
+set "HEALTH_ENABLED="
+set "METRICS_ENABLED="
+set "FEATURES="
+set "FEATURES_DISABLED="
+set "PROXY_TRUSTED="
+set "HOSTNAME_ADMIN="
+set "PROVIDER_COUNT=0"
+rem Free-form values, which may hold characters cmd parses: never echoed, written by PowerShell.
+set "KCSS_DB_URL="
+set "KCSS_DB_USERNAME="
 set "INSTALL_ROOT="
 set "SERVICE_NAME="
 :parse_args
@@ -90,7 +107,7 @@ if /i "%ARG%"=="/management-port" if "%~2"=="" call :fail "/management-port need
 if /i "%ARG%"=="/management-port" set "MGMT_PORT=%~2" & shift & shift & goto :parse_args
 if /i "%ARG%"=="/https-port" if "%~2"=="" call :fail "/https-port needs a port number." & exit /b 1
 if /i "%ARG%"=="/https-port" set "HTTPS_PORT=%~2" & shift & shift & goto :parse_args
-for %%o in (/hostname /http-port /proxy-headers /java-home /heap-min /heap-max /startup) do if /i "%ARG%"=="%%o" if "%~2"=="" call :fail "%%o needs a value; run %SCRIPT_NAME% alone for help." & exit /b 1
+for %%o in (/hostname /http-port /proxy-headers /java-home /heap-min /heap-max /startup /db /db-url /db-host /db-port /db-name /db-username /admin-user /features /features-disabled /proxy-trusted-addresses /hostname-admin /provider) do if /i "%ARG%"=="%%o" if "%~2"=="" call :fail "%%o needs a value; run %SCRIPT_NAME% alone for help." & exit /b 1
 if /i "%ARG%"=="/hostname" set "SERVER_HOSTNAME=%~2" & shift & shift & goto :parse_args
 if /i "%ARG%"=="/http-enabled" set "ENABLE_HTTP=1" & shift & goto :parse_args
 if /i "%ARG%"=="/http-port" set "HTTP_PORT=%~2" & shift & shift & goto :parse_args
@@ -103,6 +120,20 @@ if /i "%ARG%"=="/recovery" set "RECOVERY=1" & shift & goto :parse_args
 if /i "%ARG%"=="/firewall" set "FIREWALL_HTTPS=1" & shift & goto :parse_args
 if /i "%ARG%"=="/firewall-management" set "FIREWALL_MGMT=1" & shift & goto :parse_args
 if /i "%ARG%"=="/firewall-http" set "FIREWALL_HTTP=1" & shift & goto :parse_args
+if /i "%ARG%"=="/db" set "DB_VENDOR=%~2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/db-url" set "KCSS_DB_URL=%~2" & set "DB_URL_GIVEN=1" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/db-host" set "DB_HOST=%~2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/db-port" set "DB_PORT=%~2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/db-name" set "DB_NAME=%~2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/db-username" set "KCSS_DB_USERNAME=%~2" & set "DB_USER_GIVEN=1" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/admin-user" set "ADMIN_USER=%~2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/health-enabled" set "HEALTH_ENABLED=1" & shift & goto :parse_args
+if /i "%ARG%"=="/metrics-enabled" set "METRICS_ENABLED=1" & shift & goto :parse_args
+if /i "%ARG%"=="/features" set "FEATURES=%~2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/features-disabled" set "FEATURES_DISABLED=%~2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/proxy-trusted-addresses" set "PROXY_TRUSTED=%~2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/hostname-admin" set "HOSTNAME_ADMIN=%~2" & shift & shift & goto :parse_args
+if /i "%ARG%"=="/provider" call :add_provider "%~f2" & shift & shift & goto :parse_args
 if "%ARG:~0,1%"=="/" call :fail "Unknown option %ARG%; run %SCRIPT_NAME% alone for help." & exit /b 1
 if not defined KC_ZIP set "KC_ZIP=%~f1" & shift & goto :parse_args
 if not defined PROCRUN_ZIP_PATH set "PROCRUN_ZIP_PATH=%~f1" & shift & goto :parse_args
@@ -230,6 +261,55 @@ call :fail "/proxy-headers takes forwarded or xforwarded, not %PROXY_HEADERS%." 
 call :check_conf_unset proxy-headers /proxy-headers || exit /b 1
 :proxy_headers_checked
 
+rem Database: a build option, written before the build; the trial setup's embedded one otherwise.
+rem Free-form values are checked, then written, by PowerShell: cmd would parse their characters.
+if not defined DB_VENDOR goto :db_vendor_checked
+set "DB_VENDOR_VALID="
+for %%v in (postgres mariadb mysql mssql oracle) do if /i "%DB_VENDOR%"=="%%v" set "DB_VENDOR=%%v" & set "DB_VENDOR_VALID=1"
+if not defined DB_VENDOR_VALID call :fail "/db takes postgres, mariadb, mysql, mssql or oracle, not %DB_VENDOR%." & exit /b 1
+call :check_conf_unset db /db || exit /b 1
+for %%o in (db-url db-url-host db-url-port db-url-database db-username db-password) do call :check_conf_unset %%o /db || exit /b 1
+:db_vendor_checked
+set "DB_DETAIL="
+for %%v in (DB_URL_GIVEN DB_HOST DB_PORT DB_NAME DB_USER_GIVEN) do if defined %%v set "DB_DETAIL=1"
+if defined DB_DETAIL if not defined DB_VENDOR call :fail "/db-url, /db-host, /db-port, /db-name and /db-username need /db, the database vendor." & exit /b 1
+if defined DB_URL_GIVEN if defined DB_HOST call :fail "/db-url replaces /db-host, /db-port and /db-name: give one or the other." & exit /b 1
+if defined DB_URL_GIVEN if defined DB_PORT call :fail "/db-url replaces /db-host, /db-port and /db-name: give one or the other." & exit /b 1
+if defined DB_URL_GIVEN if defined DB_NAME call :fail "/db-url replaces /db-host, /db-port and /db-name: give one or the other." & exit /b 1
+if defined DB_PORT call :is_port "%DB_PORT%" || (call :fail "/db-port takes a port number from 1 to 65535, not %DB_PORT%." & exit /b 1)
+if defined DB_HOST call :check_value DB_HOST /db-host "[0-9A-Za-z._:-]" "a host name or an IP address" || exit /b 1
+if defined DB_NAME call :check_value DB_NAME /db-name "[0-9A-Za-z._-]" "a database name: letters, digits, dots, dashes and underscores" || exit /b 1
+
+if defined ADMIN_USER call :check_value ADMIN_USER /admin-user "[0-9A-Za-z._@-]" "a user name: letters, digits, dots, dashes, underscores and @" || exit /b 1
+if defined HEALTH_ENABLED call :check_conf_unset health-enabled /health-enabled || exit /b 1
+if defined METRICS_ENABLED call :check_conf_unset metrics-enabled /metrics-enabled || exit /b 1
+if defined FEATURES call :check_value FEATURES /features "[0-9A-Za-z:,_-]" "feature names, separated by commas" || exit /b 1
+if defined FEATURES call :check_conf_unset features /features || exit /b 1
+if defined FEATURES_DISABLED call :check_value FEATURES_DISABLED /features-disabled "[0-9A-Za-z:,_-]" "feature names, separated by commas" || exit /b 1
+if defined FEATURES_DISABLED call :check_conf_unset features-disabled /features-disabled || exit /b 1
+
+rem Both need a setting this script or /conf gives: proxy headers, and a hostname.
+if not defined PROXY_TRUSTED goto :proxy_trusted_checked
+call :check_value PROXY_TRUSTED /proxy-trusted-addresses "[0-9A-Za-z.:/,_-]" "addresses or CIDR ranges, separated by commas" || exit /b 1
+call :check_conf_unset proxy-trusted-addresses /proxy-trusted-addresses || exit /b 1
+set "PROXY_HEADERS_USED=%PROXY_HEADERS%"
+if defined KC_CONF if not defined PROXY_HEADERS_USED call :conf_value "%KC_CONF%" proxy-headers PROXY_HEADERS_USED
+if not defined PROXY_HEADERS_USED call :fail "/proxy-trusted-addresses needs /proxy-headers, or proxy-headers in /conf." & exit /b 1
+:proxy_trusted_checked
+if not defined HOSTNAME_ADMIN goto :hostname_admin_checked
+call :check_value HOSTNAME_ADMIN /hostname-admin "[0-9A-Za-z.:/_-]" "a URL, such as https://admin.example.com" || exit /b 1
+call :check_conf_unset hostname-admin /hostname-admin || exit /b 1
+set "HOSTNAME_USED=%SERVER_HOSTNAME%"
+if defined KC_CONF if not defined HOSTNAME_USED call :conf_value "%KC_CONF%" hostname HOSTNAME_USED
+if not defined HOSTNAME_USED call :fail "/hostname-admin needs /hostname, or hostname in /conf." & exit /b 1
+rem Keycloak refuses to start otherwise.
+set "HOSTNAME_IS_URL="
+if /i "%HOSTNAME_USED:~0,7%"=="http://" set "HOSTNAME_IS_URL=1"
+if /i "%HOSTNAME_USED:~0,8%"=="https://" set "HOSTNAME_IS_URL=1"
+if not defined HOSTNAME_IS_URL call :fail "/hostname-admin needs the hostname as a URL, such as https://sso.example.com, not %HOSTNAME_USED%." & exit /b 1
+:hostname_admin_checked
+for /l %%i in (1,1,%PROVIDER_COUNT%) do call :check_provider %%i || exit /b 1
+
 rem Java heap in MB, given to service.bat as JvmMs and JvmMx; kc.bat's -Xms64m -Xmx512m by default.
 if defined HEAP_MIN call :is_size "%HEAP_MIN%" || (call :fail "/heap-min takes a size in MB, from 1 to 999999, not %HEAP_MIN%." & exit /b 1)
 set "HEAP_MIN_GIVEN="
@@ -277,6 +357,7 @@ rem --- Procrun ----------------------------------------------------------------
 set "WORK_DIR=%TEMP%\keycloak-service-install-%RANDOM%%RANDOM%"
 mkdir "%WORK_DIR%" || (call :fail "Cannot create %WORK_DIR%" & exit /b 1)
 if defined KC_KEYSTORE call :keystore_password || exit /b 1
+if defined DB_VENDOR call :db_lines || exit /b 1
 
 call :hash_file "%PROCRUN_ZIP_PATH%" SHA512
 if /i not "%FILE_HASH%"=="%PROCRUN_SHA512%" call :fail "%PROCRUN_ZIP_PATH% does not match the SHA-512 in procrun-release.properties: it is not the procrun %PROCRUN_VERSION% release." & exit /b 1
@@ -429,7 +510,29 @@ if defined ENABLE_HTTP call :append_conf "Plain HTTP" "http-enabled=true" || exi
 if defined HTTP_PORT call :append_conf "HTTP port" "http-port=%HTTP_PORT%" || exit /b 1
 if defined PROXY_HEADERS call :append_conf "Reverse proxy headers" "proxy-headers=%PROXY_HEADERS%" || exit /b 1
 if defined TRIAL call :append_conf "Trial setup, not for production: no fixed hostname" "hostname-strict=false" || exit /b 1
-if defined TRIAL call :append_conf "Trial setup, not for production: the embedded database, in data\h2" "db=dev-file" || exit /b 1
+if defined TRIAL if not defined DB_VENDOR call :append_conf "Trial setup, not for production: the embedded database, in data\h2" "db=dev-file" || exit /b 1
+rem Build options, which the build in bin\service.bat install reads.
+if defined DB_VENDOR call :append_conf "Database" "db=%DB_VENDOR%" || exit /b 1
+if defined DB_HOST call :append_conf "Database host" "db-url-host=%DB_HOST%" || exit /b 1
+if defined DB_PORT call :append_conf "Database port" "db-url-port=%DB_PORT%" || exit /b 1
+if defined DB_NAME call :append_conf "Database name" "db-url-database=%DB_NAME%" || exit /b 1
+if not defined DB_VENDOR goto :db_installed
+rem The URL, user name and password lines, written by :db_lines; type copies them byte for byte.
+>>"%CONF_FILE%" echo.
+>>"%CONF_FILE%" echo # Database connection, added by deploy-keycloak-service.bat
+type "%DB_LINES%" >>"%CONF_FILE%"
+if errorlevel 1 call :fail "Cannot update %CONF_FILE%" & exit /b 1
+del /q "%DB_LINES%"
+echo Database: %DB_VENDOR%
+:db_installed
+if defined HEALTH_ENABLED call :append_conf "Health checks, on the management interface" "health-enabled=true" || exit /b 1
+if defined METRICS_ENABLED call :append_conf "Metrics, on the management interface" "metrics-enabled=true" || exit /b 1
+if defined FEATURES call :append_conf "Features enabled" "features=%FEATURES%" || exit /b 1
+if defined FEATURES_DISABLED call :append_conf "Features disabled" "features-disabled=%FEATURES_DISABLED%" || exit /b 1
+if defined PROXY_TRUSTED call :append_conf "Reverse proxies whose headers are trusted" "proxy-trusted-addresses=%PROXY_TRUSTED%" || exit /b 1
+if defined HOSTNAME_ADMIN call :append_conf "Address of the admin console" "hostname-admin=%HOSTNAME_ADMIN%" || exit /b 1
+rem Read by the build too: providers and drivers, such as Oracle's JDBC driver, go in providers\.
+for /l %%i in (1,1,%PROVIDER_COUNT%) do call :install_provider %%i || exit /b 1
 
 rem --- Service: Keycloak's bin\service.bat, as Tomcat's ------------------------------------
 rem Procrun goes into bin\ under service.bat's default names, with its licence and notice, which the
@@ -447,6 +550,9 @@ if /i not "%SERVICE_NAME%"=="Keycloak" set "PRUNSRV=%KC_HOME%\bin\%SERVICE_NAME%
 set "CREATED_HOME="
 call :cleanup
 set "LOG_DIR=%KC_HOME%\data\log"
+rem Before the first start: Keycloak then creates the master realm with this administrator.
+set "ADMIN_CREATED="
+if defined ADMIN_USER call :bootstrap_admin
 
 rem The service is installed by now: a rule that cannot be made is reported, not rolled back.
 if defined FIREWALL_HTTPS call :open_firewall "Keycloak %SERVICE_NAME% HTTPS" %HTTPS_PORT_USED%
@@ -464,10 +570,16 @@ if not defined START_SERVICE goto :report_not_started
 call :start_service
 if errorlevel 3 goto :report_still_starting
 if errorlevel 1 goto :report_start_failed
+if defined ADMIN_CREATED goto :report_running_admin
 echo Keycloak is running. If it has no administrator yet, stop the service, then create one:
 echo   sc stop %SERVICE_NAME%
 echo   "%KC_HOME%\bin\kc.bat" bootstrap-admin user --optimized
 echo   sc start %SERVICE_NAME%
+goto :report_running_trial
+:report_running_admin
+echo Keycloak is running, with the temporary administrator %ADMIN_USER%: log in with it, then
+echo create a permanent administrator, as the admin console asks.
+:report_running_trial
 call :report_trial
 call :report_paths
 exit /b 0
@@ -476,7 +588,8 @@ rem In a trial setup, says where the admin console is, and that it is not for pr
 :report_trial
 if not defined TRIAL exit /b 0
 echo.
-echo TRIAL SETUP, NOT FOR PRODUCTION: plain HTTP, no fixed hostname, embedded database.
+if defined DB_VENDOR echo TRIAL SETUP, NOT FOR PRODUCTION: plain HTTP, no fixed hostname.
+if not defined DB_VENDOR echo TRIAL SETUP, NOT FOR PRODUCTION: plain HTTP, no fixed hostname, embedded database.
 echo   Admin console, from this server: http://localhost:%HTTP_PORT_USED%/admin
 echo   For production, deploy again with /conf, and /cert and /key or /keystore: see /?.
 exit /b 0
@@ -520,6 +633,8 @@ echo      db-username, db-password). Without a db option, Keycloak uses a local 
 echo      which is not meant for production.
 echo   2. If you changed a build option (db, features, health-enabled, metrics-enabled...), rebuild:
 echo        "%KC_HOME%\bin\kc.bat" build
+if defined ADMIN_CREATED echo   3. Start the service:   sc start %SERVICE_NAME%
+if defined ADMIN_CREATED exit /b 0
 echo   3. Create the first administrator; it asks for the password:
 echo        "%KC_HOME%\bin\kc.bat" bootstrap-admin user --optimized
 echo   4. Start the service:   sc start %SERVICE_NAME%
@@ -544,6 +659,10 @@ echo       [/truststore FILE]... [/client-ca FILE]... [/client-auth MODE]
 echo       [/management-client-auth MODE] [/management-port PORT] [/https-port PORT]
 echo       [/firewall] [/firewall-management] [/firewall-http] [/hostname NAME]
 echo       [/http-enabled] [/http-port PORT] [/proxy-headers MODE] [/java-home DIR]
+echo       [/hostname-admin URL] [/proxy-trusted-addresses "LIST"]
+echo       [/db VENDOR [/db-url URL ^| /db-host HOST /db-port PORT /db-name NAME] [/db-username USER]]
+echo       [/admin-user NAME] [/health-enabled] [/metrics-enabled] [/features "LIST"]
+echo       [/features-disabled "LIST"] [/provider FILE]...
 echo       [/heap-min MB] [/heap-max MB] [/startup MODE] [/recovery] [/nostart]
 echo       KEYCLOAK_ZIP PROCRUN_ZIP [INSTALL_ROOT] [SERVICE_NAME]
 echo.
@@ -568,6 +687,21 @@ echo   /hostname NAME  hostname, or URL, at which Keycloak is reached
 echo   /http-enabled  enables plain HTTP, for instance behind a reverse proxy
 echo   /http-port PORT  HTTP port (default: 8080)
 echo   /proxy-headers MODE  forwarded or xforwarded, as sent by the reverse proxy
+echo   /proxy-trusted-addresses "LIST"  addresses or CIDR ranges of the reverse proxies whose
+echo                 headers are trusted, separated by commas; needs proxy headers
+echo   /hostname-admin URL  separate URL of the admin console; needs the hostname as a URL
+echo   /db VENDOR    database: postgres, mariadb, mysql, mssql or oracle. Oracle's JDBC driver
+echo                 is not in Keycloak's zip: give it with /provider.
+echo   /db-url URL   its JDBC URL, quoted; or /db-host, /db-port and /db-name, each optional
+echo   /db-username USER  database user. Its password comes from KC_DB_PASSWORD if set, else
+echo                 from a prompt. It is written to conf\keycloak.conf, which only
+echo                 Administrators and the service account can read.
+echo   /admin-user NAME  creates this temporary administrator before the first start. Its
+echo                 password comes from KC_BOOTSTRAP_ADMIN_PASSWORD if set, else from a prompt.
+echo   /health-enabled, /metrics-enabled  health checks and metrics on the management port
+echo   /features "LIST", /features-disabled "LIST"  Keycloak features to turn on or off,
+echo                 separated by commas, such as "token-exchange,admin-fine-grained-authz"
+echo   /provider FILE  provider or driver .jar to copy into providers\; repeatable
 echo   /java-home DIR  Java to use, instead of JAVA_HOME
 echo   /heap-min MB, /heap-max MB  Java heap sizes (defaults: 64 and 512)
 echo   /startup MODE  auto (default), delayed or manual
@@ -575,7 +709,7 @@ echo   /recovery     Windows restarts the service when it fails
 echo   /nostart      install the service without starting it (it is started by default)
 echo.
 echo With none of /conf, /cert, /keystore and /hostname: a trial setup, plain HTTP on port 8080,
-echo embedded database, not for production.
+echo embedded database unless /db is given, not for production.
 echo   KEYCLOAK_ZIP  keycloak-^<version^>.zip from https://www.keycloak.org/downloads
 echo   PROCRUN_ZIP   commons-daemon-^<version^>-bin-windows.zip, from Apache Commons Daemon
 echo                 (where to download both zips: README.txt)
@@ -616,6 +750,77 @@ set "RENAME_ARG="
 if /i not "%SERVICE_NAME%"=="Keycloak" set "RENAME_ARG=--rename"
 call "%KC_HOME%\bin\service.bat" install %SERVICE_NAME% %RENAME_ARG%
 exit /b %errorlevel%
+
+rem Checks that variable %1, given with option %2, holds only characters of findstr class %3:
+rem it is then safe to echo into keycloak.conf. %4 says what the option takes.
+:check_value
+set %~1 | findstr /r /x /c:"%~1=%~3%~3*" >nul
+if errorlevel 1 call :fail "%~2 takes %~4." & exit /b 1
+exit /b 0
+
+rem Records /provider file %1 as PROVIDER_1, PROVIDER_2..., as :add_truststore does.
+:add_provider
+set /a "PROVIDER_COUNT+=1"
+set "PROVIDER_%PROVIDER_COUNT%=%~1"
+exit /b 0
+
+rem Checks /provider file number %1: a jar.
+:check_provider
+call set "PROVIDER_FILE=%%PROVIDER_%~1%%"
+if not exist "%PROVIDER_FILE%" call :fail "/provider file not found: %PROVIDER_FILE%" & exit /b 1
+for %%f in ("%PROVIDER_FILE%") do if /i not "%%~xf"==".jar" call :fail "/provider takes a .jar file: %PROVIDER_FILE%" & exit /b 1
+exit /b 0
+
+rem Copies /provider file number %1 into providers\, under its own name.
+:install_provider
+call set "PROVIDER_FILE=%%PROVIDER_%~1%%"
+for %%f in ("%PROVIDER_FILE%") do set "PROVIDER_NAME=%%~nxf"
+if exist "%KC_HOME%\providers\%PROVIDER_NAME%" call :fail "Two /provider files are named %PROVIDER_NAME%: rename one." & exit /b 1
+copy /y "%PROVIDER_FILE%" "%KC_HOME%\providers\%PROVIDER_NAME%" >nul || (call :fail "Cannot copy %PROVIDER_FILE% into %KC_HOME%\providers" & exit /b 1)
+echo Provider installed: providers\%PROVIDER_NAME%
+exit /b 0
+
+rem Writes the db-url, db-username and db-password lines into the work folder, with the password
+rem from KC_DB_PASSWORD, else from a hidden prompt; a password is asked only with /db-username.
+rem PowerShell does it all: neither value meets cmd's parsing. Keycloak reads them once, so \ and
+rem $ are doubled; a \ before a $ and edge spaces cannot be written, and are refused.
+:db_lines
+set "DB_LINES=%WORK_DIR%\db.conf"
+setlocal
+set "KCSS_DB_LINES=%DB_LINES%"
+set "PS_DB=$ErrorActionPreference = 'Stop'; $lines = @(); $u = $env:KCSS_DB_URL; $n = $env:KCSS_DB_USERNAME; $p = $null; if ($n) { $p = $env:KC_DB_PASSWORD; if (-not $p) { $s = Read-Host -AsSecureString -Prompt ('Password of the database user ' + $n); $p = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)) }; if (-not $p) { exit 2 } };"
+set "PS_DB_CHECK=foreach ($v in @($u, $n, $p)) { if ($v) { if ($v.Contains('\$')) { exit 3 }; if ($v -ne $v.Trim()) { exit 5 } } };"
+set "PS_DB_WRITE=function Esc($v) { $v.Replace('\', '\\').Replace('$', '$$') }; if ($u) { $lines += 'db-url=' + (Esc $u) }; if ($n) { $lines += 'db-username=' + (Esc $n); $lines += 'db-password=' + (Esc $p) }; $nl = [Environment]::NewLine; [IO.File]::WriteAllText($env:KCSS_DB_LINES, ($lines -join $nl) + $nl, (New-Object Text.UTF8Encoding $false)); exit 0"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "%PS_DB% %PS_DB_CHECK% %PS_DB_WRITE%"
+set "DB_CHECK=%errorlevel%"
+endlocal & set "DB_CHECK=%DB_CHECK%"
+if "%DB_CHECK%"=="0" exit /b 0
+if "%DB_CHECK%"=="2" call :fail "No database password given." & exit /b 1
+if "%DB_CHECK%"=="3" call :fail "The database URL, user name or password holds a backslash just before a dollar sign, which Keycloak cannot read back from keycloak.conf." & exit /b 1
+if "%DB_CHECK%"=="5" call :fail "The database URL, user name or password starts or ends with a space, which Keycloak drops when reading keycloak.conf." & exit /b 1
+call :fail "Could not read the database password. Without a console, set KC_DB_PASSWORD." & exit /b 1
+
+rem Creates the temporary administrator ADMIN_USER with 'kc.bat bootstrap-admin user', before the
+rem first start. Its password comes from KC_BOOTSTRAP_ADMIN_PASSWORD, Keycloak's own variable,
+rem passed on under another name, else from Keycloak's prompt. Every KC_ variable is cleared, as for
+rem the build: Keycloak reads them as options. Delayed expansion copies the password without
+rem parsing it. A failure is reported, not rolled back: the service is installed.
+:bootstrap_admin
+echo Creating the temporary administrator %ADMIN_USER%...
+setlocal EnableDelayedExpansion
+set "KCSS_ADMIN_PASSWORD=!KC_BOOTSTRAP_ADMIN_PASSWORD!"
+setlocal DisableDelayedExpansion
+set "BOOTSTRAP_KC_BAT=%KC_HOME%\bin\kc.bat"
+set "PASSWORD_ARGS="
+if defined KCSS_ADMIN_PASSWORD set "PASSWORD_ARGS=--password:env KCSS_ADMIN_PASSWORD --no-prompt"
+for /f "delims==" %%v in ('set KC_ 2^>nul') do set "%%v="
+call "%BOOTSTRAP_KC_BAT%" bootstrap-admin user --username %ADMIN_USER% %PASSWORD_ARGS% --optimized
+set "BOOTSTRAP_RESULT=%errorlevel%"
+endlocal & endlocal & set "BOOTSTRAP_RESULT=%BOOTSTRAP_RESULT%"
+if "%BOOTSTRAP_RESULT%"=="0" set "ADMIN_CREATED=1"
+if "%BOOTSTRAP_RESULT%"=="0" echo Temporary administrator %ADMIN_USER% created.
+if not "%BOOTSTRAP_RESULT%"=="0" echo WARNING: kc.bat bootstrap-admin failed: create the administrator later, as below. 1>&2
+exit /b 0
 
 rem Fails if the /conf file already sets option %1, which option %2 of this script sets.
 :check_conf_unset

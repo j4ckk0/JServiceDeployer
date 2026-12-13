@@ -23,15 +23,19 @@ Deploys Apache Directory Server (ApacheDS) as a Windows service, run by Apache C
    ApacheDS then runs as the service "apacheds-default", with its default instance as ApacheDS
    ships it, not for production: ldap://localhost:10389
 
-   Other options (Java, heap, startup, recovery): deploy-apacheds-service.bat /?
+   Or set it up at once, for instance:
+
+     deploy-apacheds-service.bat /no-anonymous /keystore C:\Config\ldap.p12 /admin-password /firewall /firewall-ldaps C:\Deploy\apacheds-2.0.0.AM27.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
+
+   All options (ports, address, LDAPS, Java, heap, startup...): deploy-apacheds-service.bat /?
 
 
-3. Change the administrator password at once: it is the well-known "secret".
-   With an LDAP client, such as Apache Directory Studio, connect to localhost:10389 as
+3. Without /admin-password, change the administrator password at once: it is the well-known
+   "secret". With an LDAP client, such as Apache Directory Studio, connect to localhost:10389 as
    uid=admin,ou=system, password secret, and change the userPassword of uid=admin,ou=system.
-   Anonymous access is allowed too, and LDAP listens on every network interface: while Windows
-   Firewall is on, it keeps other computers out; review the instance's configuration before
-   letting them in.
+   Anonymous access is allowed too, unless /no-anonymous, and LDAP listens on every network
+   interface: while Windows Firewall is on, it keeps other computers out; review the instance's
+   configuration before letting them in.
 
 
 To remove the service:

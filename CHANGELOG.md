@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Keycloak options:** `/db VENDOR` with `/db-url URL`, or `/db-host`, `/db-port` and `/db-name`, and
+  `/db-username USER`, whose password comes from `KC_DB_PASSWORD` or a prompt; `/admin-user NAME`, which creates the
+  temporary administrator before the first start; `/health-enabled`, `/metrics-enabled`, `/features "LIST"`,
+  `/features-disabled "LIST"`, `/proxy-trusted-addresses "LIST"`, `/hostname-admin URL`, and `/provider FILE`,
+  repeatable, for providers and JDBC drivers. With `/db`, the trial setup keeps that database.
+- **ApacheDS options:** `/config FILE`, `/ldap-port`, `/ldaps-port`, `/bind-address`, `/no-anonymous`,
+  `/keystore FILE` for LDAPS, `/admin-password`, which replaces the well-known administrator password once ApacheDS
+  runs, and `/firewall` and `/firewall-ldaps`, which need it. New exit code 4: ApacheDS runs, but the password could
+  not be changed. The deployer's final report now reads the ports, address and anonymous access from `config.ldif`.
+
 ## 1.1.0 (2026-12-13)
 
 - **ApacheDS:** `scripts/windows/apacheds/` deploys Apache Directory Server from its zip and procrun's as a Windows

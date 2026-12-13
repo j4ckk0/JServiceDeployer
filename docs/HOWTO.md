@@ -138,6 +138,11 @@ write `\\` for a `\`, and `$$` for a `$`: `keycloak.conf` gives both a special m
 Do not put the HTTPS certificate or the ports in this file: the deployer's options set them. Keep the file private:
 it holds the database password. The deployer installs it where only administrators and the service can read it.
 
+Without a file of your own, the deployer's options can set the same: `/hostname https://sso.example.com /db postgres
+/db-host dbserver.example.com /db-name keycloak /db-username keycloak`. It then asks for the database password, or
+reads it from `KC_DB_PASSWORD`, and escapes it for you. Add `/admin-user admin` to create the first administrator
+during the deployment, instead of Step 3.
+
 ### Prepare the HTTPS certificate
 
 Put your certificate files somewhere on the server, for instance in `C:\Deploy\`. Use one of these two forms:

@@ -23,10 +23,11 @@ Deploys Keycloak(TM) as a Windows service, run by Apache Commons Daemon procrun.
    Keycloak then runs as the service "Keycloak", in a trial setup, not for production:
      http://localhost:8080/admin
 
-   For production (hostname, HTTPS, database...), see the options: deploy-keycloak-service.bat /?
+   For production (hostname, HTTPS, database, first administrator...), see the options:
+     deploy-keycloak-service.bat /?
 
 
-3. Create the first administrator:
+3. Without /admin-user, create the first administrator:
 
      sc stop Keycloak
      "C:\Program Files\Keycloak\keycloak-26.8.2\bin\kc.bat" bootstrap-admin user --optimized
