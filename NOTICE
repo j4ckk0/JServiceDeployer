@@ -19,7 +19,8 @@ scripts/windows/apacheds/service.bat gives ApacheDS the system properties of Apa
 of its Windows installer's conf/wrapper.conf.
   Source:  ApacheDS 2.0.0.AM27, apacheds-2.0.0.AM27.zip and apacheds-2.0.0.AM27.exe
            (https://directory.apache.org/apacheds/downloads.html)
-  License: Apache License 2.0
+  License: Apache License 2.0; ApacheDS's NOTICE, which it asks derivative works to carry, is copied
+           in the header of scripts/windows/apacheds/service.bat.
 
 
 Third-party software used, not included

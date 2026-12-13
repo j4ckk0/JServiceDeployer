@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-12-13)
 
 - **ApacheDS:** `scripts/windows/apacheds/` deploys Apache Directory Server from its zip and procrun's as a Windows
   service, with a Tomcat-style `bin\service.bat`: `deploy-apacheds-service.bat [/java-home DIR] [/heap-min MB]

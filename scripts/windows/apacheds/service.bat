@@ -14,6 +14,13 @@ rem
 rem Lives in ApacheDS's bin\, next to apacheds-default.exe and apacheds-defaultw.exe: procrun's
 rem prunsrv.exe and prunmgr.exe, renamed. The service runs as NT AUTHORITY\LocalService, procrun's
 rem default account, which must be able to write in the instance folder.
+rem
+rem The service's system properties come from ApacheDS 2.0.0.AM27's bin\apacheds.bat and its
+rem installer's conf\wrapper.conf (Apache License 2.0), whose NOTICE reads:
+rem   Apache Directory Server
+rem   Copyright 2003-2019 The Apache Software Foundation
+rem   This product includes software developed at
+rem   The Apache Software Foundation (http://www.apache.org/).
 rem ---------------------------------------------------------------------------
 setlocal EnableExtensions DisableDelayedExpansion
 
