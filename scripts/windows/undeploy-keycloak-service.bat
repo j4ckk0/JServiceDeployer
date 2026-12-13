@@ -1,4 +1,6 @@
 @echo off
+rem SPDX-License-Identifier: Apache-2.0
+rem Copyright 2026 j4ckk0
 rem ---------------------------------------------------------------------------
 rem Stops and removes a Keycloak service deployed by deploy-keycloak-service.bat, with Keycloak's
 rem bin\service.bat remove, as for Tomcat.

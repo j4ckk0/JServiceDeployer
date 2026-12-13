@@ -1,4 +1,6 @@
 @echo off
+rem SPDX-License-Identifier: Apache-2.0
+rem Copyright 2026 j4ckk0
 rem ---------------------------------------------------------------------------
 rem Downloads the Keycloak server zip, the first zip deploy-keycloak-service.bat takes, into this
 rem project's externals\keycloak\, with its published .sha1 file, and checks it. The .sha1 file is

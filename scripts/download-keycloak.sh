@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 j4ckk0
 # Downloads the Keycloak server distribution into externals/keycloak, checks its SHA-1, and unzips
 # it next to the zip, which is kept, with its .sha1 file: the Windows deployer checks it again.
 #

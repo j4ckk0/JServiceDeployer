@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 j4ckk0
 # Starts the Keycloak downloaded by scripts/download-keycloak.sh in development mode
 # (HTTP on port 8080, embedded H2 database, caches and themes not optimised).
 # Never use dev mode in production.

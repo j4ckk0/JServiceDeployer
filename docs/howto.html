@@ -103,13 +103,13 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
 <h1>Deploying Keycloak as a Windows service, step by step</h1>
 <p>Help, generated from HOWTO.md</p>
 </header>
-<p>This guide takes you from nothing to Keycloak running as a Windows service, started with Windows, on HTTPS, with its own database. It follows one typical production setup. Every option, and the other setups, are in the project's <code>README.md</code>.</p>
+<p>This guide takes you from nothing to Keycloak™ running as a Windows service, started with Windows, on HTTPS, with its own database. It follows one typical production setup. Every option, and the other setups, are in the project's <code>README.md</code>.</p>
 <p>At the end, you will have:</p>
 <ul><li>Keycloak in <code>C:\Program Files\Keycloak\keycloak-26.8.2</code>, run by the Windows service <code>Keycloak</code>;</li><li>the service started automatically with Windows, and restarted by Windows if it fails;</li><li>HTTPS on port 443, open in Windows Firewall;</li><li>a first administrator to log in to the admin console.</li></ul>
 <p>Versions below are those of this guide: Keycloak 26.8.2 and procrun 1.6.1. Use yours.</p>
 <h2 id="before-you-start"><a class="anchor" href="#before-you-start">Before you start</a></h2>
 <p>You need:</p>
-<div class="table"><table><thead><tr><th>What</th><th>Details</th></tr></thead><tbody><tr><td>The server</td><td>64-bit Windows Server 2019, Windows 10 1803, or later, and an administrator account on it</td></tr><tr><td>Java</td><td>A 64-bit Java 21 or later, JDK or JRE, installed in a folder every account can read, such as <code>C:\Program Files\...</code></td></tr><tr><td>This project</td><td>The project folder on the server, for instance <code>C:\Deploy\KeycloakAsAService</code></td></tr><tr><td>A hostname</td><td>The name users will reach Keycloak at, for instance <code>sso.example.com</code>, in your DNS</td></tr><tr><td>An HTTPS certificate</td><td>For that hostname: a certificate and its private key in PEM format, or a <code>.p12</code> / <code>.pfx</code> keystore</td></tr><tr><td>A database</td><td>An empty database and a user who owns it, on PostgreSQL, MySQL, MariaDB or SQL Server</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>What</th><th>Details</th></tr></thead><tbody><tr><td>The server</td><td>64-bit Windows Server 2019, Windows 10 1803, or later, and an administrator account on it</td></tr><tr><td>Java</td><td>A 64-bit Java 21 or later, JDK or JRE, installed in a folder every account can read, such as <code>C:\Program Files\...</code></td></tr><tr><td>This project</td><td>The project folder on the server, for instance <code>C:\Deploy\windows-service-scripts-for-keycloak</code></td></tr><tr><td>A hostname</td><td>The name users will reach Keycloak at, for instance <code>sso.example.com</code>, in your DNS</td></tr><tr><td>An HTTPS certificate</td><td>For that hostname: a certificate and its private key in PEM format, or a <code>.p12</code> / <code>.pfx</code> keystore</td></tr><tr><td>A database</td><td>An empty database and a user who owns it, on PostgreSQL, MySQL, MariaDB or SQL Server</td></tr></tbody></table></div>
 <p>Keycloak can run without a database server, on an embedded database, but only for trials: do not use that in production.</p>
 <h2 id="step-1-get-the-two-zips"><a class="anchor" href="#step-1-get-the-two-zips">Step 1: get the two zips</a></h2>
 <p>The deployer works from two zips: Keycloak's, and procrun's, the Apache Commons Daemon program that runs Keycloak as a service. Download them on any machine with Internet access, from the project folder:</p>
@@ -143,7 +143,7 @@ db-password=the-database-password</code></pre>
 <pre data-lang="bat"><code>certutil -encode company-ca.cer company-ca.pem</code></pre>
 <h2 id="step-5-run-the-deployer"><a class="anchor" href="#step-5-run-the-deployer">Step 5: run the deployer</a></h2>
 <p>In the administrator prompt, go to the project folder and run the deployer. With PEM files:</p>
-<pre data-lang="bat"><code>cd /d C:\Deploy\KeycloakAsAService
+<pre data-lang="bat"><code>cd /d C:\Deploy\windows-service-scripts-for-keycloak
 scripts\windows\deploy-keycloak-service.bat ^
   /conf C:\Deploy\keycloak.conf ^
   /cert C:\Deploy\server.crt.pem /key C:\Deploy\server.key.pem ^
@@ -186,6 +186,7 @@ sc start Keycloak</code></pre>
 <ol><li>Back up the database.</li><li>Download the new version's zip (step 1).</li><li>Remove the service: <code>scripts\windows\undeploy-keycloak-service.bat</code>. It keeps the old folder.</li><li>Deploy the new zip with the same options (step 5).</li></ol>
 <p>The new folder sits next to the old one. Keycloak updates the database itself when it first starts. Compare the new version's <code>bin\kc.bat</code> Java options with those in <code>bin\service.bat</code>, as the README explains.</p>
 <p><strong>Remove Keycloak.</strong> Run <code>scripts\windows\undeploy-keycloak-service.bat</code>. It removes the service and its firewall rules, and keeps the Keycloak folder: delete it once you no longer need its configuration and logs.</p>
+<p>Keycloak™ is a trademark of its respective owner, and Windows a trademark of Microsoft Corporation; this project is not affiliated with or endorsed by either. See the README.</p>
 <footer>Generated from HOWTO.md by scripts/generate-help.py: edit HOWTO.md, not this page.</footer>
 </main>
 </div>

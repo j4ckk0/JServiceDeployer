@@ -1,4 +1,6 @@
 @echo off
+rem SPDX-License-Identifier: Apache-2.0
+rem Copyright 2026 j4ckk0
 rem ---------------------------------------------------------------------------
 rem Downloads Apache Commons Daemon procrun, the second zip deploy-keycloak-service.bat takes,
 rem into this project's externals\procrun\ (or FOLDER), and checks it against the SHA-512 pinned

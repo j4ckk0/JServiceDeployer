@@ -1,4 +1,6 @@
 @echo off
+rem SPDX-License-Identifier: Apache-2.0
+rem Copyright 2026 j4ckk0
 rem ---------------------------------------------------------------------------
 rem Installs or removes Keycloak as a Windows service run by Apache Commons Daemon procrun.
 rem It takes the commands, arguments and environment variables of Apache Tomcat's bin\service.bat,

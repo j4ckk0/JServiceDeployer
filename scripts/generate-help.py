@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 j4ckk0
 """Builds self-contained help pages from Markdown: docs/help.html from README.md, and
 docs/howto.html from docs/HOWTO.md, the step-by-step Windows deployment guide.
 

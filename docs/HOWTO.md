@@ -1,6 +1,6 @@
 # Deploying Keycloak as a Windows service, step by step
 
-This guide takes you from nothing to Keycloak running as a Windows service, started with Windows, on HTTPS, with
+This guide takes you from nothing to Keycloak™ running as a Windows service, started with Windows, on HTTPS, with
 its own database. It follows one typical production setup. Every option, and the other setups, are in the
 project's `README.md`.
 
@@ -20,7 +20,7 @@ You need:
 |---|---|
 | The server | 64-bit Windows Server 2019, Windows 10 1803, or later, and an administrator account on it |
 | Java | A 64-bit Java 21 or later, JDK or JRE, installed in a folder every account can read, such as `C:\Program Files\...` |
-| This project | The project folder on the server, for instance `C:\Deploy\KeycloakAsAService` |
+| This project | The project folder on the server, for instance `C:\Deploy\windows-service-scripts-for-keycloak` |
 | A hostname | The name users will reach Keycloak at, for instance `sso.example.com`, in your DNS |
 | An HTTPS certificate | For that hostname: a certificate and its private key in PEM format, or a `.p12` / `.pfx` keystore |
 | A database | An empty database and a user who owns it, on PostgreSQL, MySQL, MariaDB or SQL Server |
@@ -107,7 +107,7 @@ certutil -encode company-ca.cer company-ca.pem
 In the administrator prompt, go to the project folder and run the deployer. With PEM files:
 
 ```bat
-cd /d C:\Deploy\KeycloakAsAService
+cd /d C:\Deploy\windows-service-scripts-for-keycloak
 scripts\windows\deploy-keycloak-service.bat ^
   /conf C:\Deploy\keycloak.conf ^
   /cert C:\Deploy\server.crt.pem /key C:\Deploy\server.key.pem ^
@@ -229,3 +229,6 @@ the new version's `bin\kc.bat` Java options with those in `bin\service.bat`, as 
 
 **Remove Keycloak.** Run `scripts\windows\undeploy-keycloak-service.bat`. It removes the service and its firewall
 rules, and keeps the Keycloak folder: delete it once you no longer need its configuration and logs.
+
+Keycloak™ is a trademark of its respective owner, and Windows a trademark of Microsoft Corporation; this project is
+not affiliated with or endorsed by either. See the README.

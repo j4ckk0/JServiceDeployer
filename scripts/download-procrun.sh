@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 j4ckk0
 # Downloads Apache Commons Daemon procrun, which the Windows deployer needs, into externals/procrun/,
 # checks its SHA-512, and unzips it next to the zip, which is kept. The deployer, run from this
 # project's folder, finds the zip there: copy the project to an offline server with it.

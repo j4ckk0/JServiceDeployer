@@ -1,4 +1,6 @@
 @echo off
+rem SPDX-License-Identifier: Apache-2.0
+rem Copyright 2026 j4ckk0
 rem ---------------------------------------------------------------------------
 rem Deploys Keycloak as a Windows service run by Apache Commons Daemon procrun, from the two zips
 rem given: Keycloak's and procrun's, downloaded beforehand (download-keycloak and download-procrun
