@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0 (2026-12-13)
+
+- The release holds only what deploys Keycloak, in one folder: `deploy-keycloak-service.bat`, `service.bat`,
+  `procrun-release.properties`, a short `README.txt`, and `LICENSE`. The documentation and the undeployer stay on
+  GitHub; a deployed service is removed with its `bin\service.bat remove`.
+- The deployer's messages point to `README.txt`, `/?` and the GitHub page instead of the documentation files.
+
 ## 0.1.1 (2026-12-13)
 
 - The download scripts are maintainer tools, no longer part of releases: `download-keycloak.bat` and

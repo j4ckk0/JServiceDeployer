@@ -25,12 +25,13 @@ setup. This README is the reference: every script, option and limit.
 | `scripts/windows/deploy-keycloak-service.bat` | Windows | Deploys Keycloak from the two zips as a Windows service |
 | `scripts/windows/procrun-release.properties` | Windows | The procrun release to use: version, URL, pinned SHA-512 |
 | `scripts/windows/service.bat` | Windows | Installs or removes the service, as Tomcat's `bin\service.bat`; the deployer copies it into Keycloak's `bin\` |
-| `scripts/windows/undeploy-keycloak-service.bat` | Windows | Removes a deployed service and its firewall rules |
+| `scripts/windows/README.txt` | Windows | The release's short instructions |
+| `scripts/windows/undeploy-keycloak-service.bat` | Windows | Removes a deployed service and its firewall rules; not in releases |
 | `scripts/generate-help.py` | anywhere | Builds `docs/help.html` from this README, and `docs/howto.html` from `docs/HOWTO.md` |
 | `scripts/make-release.sh` | Linux | Builds a release zip from a git tag: the Windows scripts, docs, README, LICENSE and NOTICE |
 
-Releases hold `scripts/windows/` only. The scripts directly in `scripts/` are maintainer tools: they stay in this
-repository.
+Releases hold four files of `scripts/windows/`, and `LICENSE` (see [Releases](#releases)). The scripts directly in
+`scripts/` are maintainer tools: they stay in this repository.
 
 ## Getting the two zips
 
@@ -89,10 +90,11 @@ mode uses plain HTTP and an embedded H2 database, in the Keycloak folder's `data
 
 ### Quick start
 
-From the folder of this project's release, in an administrator prompt, with the two zips in `C:\Deploy\`:
+From the folder of this project's release (`scripts\windows\` in this repository), in an administrator prompt,
+with the two zips in `C:\Deploy\`:
 
 ```bat
-scripts\windows\deploy-keycloak-service.bat C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
+deploy-keycloak-service.bat C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
 ```
 
 This installs Keycloak into `C:\Program Files\Keycloak\keycloak-26.8.2` as the service `Keycloak`, and starts it,
@@ -113,51 +115,51 @@ with code 3; the service stays installed. [docs/HOWTO.md](docs/HOWTO.md) goes fr
 **HTTPS with a PEM certificate**, and a `keycloak.conf` holding the hostname and the database:
 
 ```bat
-scripts\windows\deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /cert C:\Config\server.crt.pem /key C:\Config\server.key.pem /https-port 443 /firewall C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
+deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /cert C:\Config\server.crt.pem /key C:\Config\server.key.pem /https-port 443 /firewall C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
 ```
 
 **HTTPS with a keystore**. The deployer asks for its password, or takes it from `KC_HTTPS_KEY_STORE_PASSWORD`:
 
 ```bat
-scripts\windows\deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /firewall C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
+deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /firewall C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
 ```
 
 **Behind a reverse proxy** that handles HTTPS, with no `keycloak.conf` of your own:
 
 ```bat
-scripts\windows\deploy-keycloak-service.bat /hostname https://sso.example.com /http-enabled /proxy-headers xforwarded /firewall-http C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
+deploy-keycloak-service.bat /hostname https://sso.example.com /http-enabled /proxy-headers xforwarded /firewall-http C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
 ```
 
 **Trusting a company CA** for LDAPS, identity providers or the database:
 
 ```bat
-scripts\windows\deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /truststore C:\Config\corp-root-ca.pem /truststore C:\Config\ldap-ca.pem C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
+deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /truststore C:\Config\corp-root-ca.pem /truststore C:\Config\ldap-ca.pem C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
 ```
 
 **Client certificates (mutual TLS)** required on the main port, while health checks on the management port need
 none:
 
 ```bat
-scripts\windows\deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /client-ca C:\Config\users-ca.pem /client-auth required /management-client-auth none C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
+deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /client-ca C:\Config\users-ca.pem /client-auth required /management-client-auth none C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
 ```
 
 **A production service**, with more memory, started after a database on the same machine, and restarted by Windows
 if it fails:
 
 ```bat
-scripts\windows\deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /heap-max 2048 /startup delayed /recovery /firewall C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
+deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /heap-max 2048 /startup delayed /recovery /firewall C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
 ```
 
 **A second instance** in another folder, under another service name, installed but not started:
 
 ```bat
-scripts\windows\deploy-keycloak-service.bat /nostart C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip D:\Apps\Keycloak KeycloakTest
+deploy-keycloak-service.bat /nostart C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip D:\Apps\Keycloak KeycloakTest
 ```
 
 ### Options
 
 ```text
-scripts\windows\deploy-keycloak-service.bat [OPTIONS] KEYCLOAK_ZIP PROCRUN_ZIP [INSTALL_ROOT] [SERVICE_NAME]
+deploy-keycloak-service.bat [OPTIONS] KEYCLOAK_ZIP PROCRUN_ZIP [INSTALL_ROOT] [SERVICE_NAME]
 ```
 
 Options may come in any order, before or between the arguments. `deploy-keycloak-service.bat /?` prints a summary.
@@ -349,12 +351,13 @@ It differs from Tomcat's on four points:
 ### Uninstalling
 
 ```bat
-undeploy-keycloak-service.bat [SERVICE_NAME]
+"C:\Program Files\Keycloak\keycloak-26.8.2\bin\service.bat" remove [SERVICE_NAME]
 ```
 
-The undeployer runs `bin\service.bat remove`, then deletes the deployer's firewall rules. It keeps Keycloak's
-folder, with its configuration, data and logs: delete it yourself once you no longer need it. `service.bat remove`
-alone removes the service but leaves the firewall rules.
+`service.bat remove` stops and removes the service, and keeps Keycloak's folder, with its configuration, data and
+logs: delete it yourself once you no longer need it. It leaves the deployer's firewall rules; a later deploy replaces
+them. In this repository, `scripts/windows/undeploy-keycloak-service.bat [SERVICE_NAME]` does both: it runs
+`service.bat remove`, then deletes the rules. It is not in releases.
 
 ### Details and limits
 
@@ -432,15 +435,17 @@ Tomcat code is copied.
 
 ## Releases
 
-Each release on GitHub has a zip, `windows-service-scripts-for-keycloak-<version>.zip`, with what a Windows
-administrator needs:
-- `scripts\windows\`;
-- `docs\`;
-- this README, `LICENSE`, `NOTICE` and `CHANGELOG.md`.
+Each release on GitHub has a zip, `windows-service-scripts-for-keycloak-<version>.zip`, with only what deploys
+Keycloak, in one folder:
+- `deploy-keycloak-service.bat`;
+- `service.bat`, which the deployer installs into Keycloak's `bin\`;
+- `procrun-release.properties`, procrun's pinned checksum;
+- `README.txt`, the short instructions;
+- `LICENSE`, which the Apache License asks to give to recipients.
 
-It includes neither Keycloak nor procrun, nor the maintainer scripts: download the two zips as `docs/HOWTO.md`
-explains. To build one, tag the commit
-`v<version>` and run `scripts/make-release.sh <version>`; `CHANGELOG.md` lists the changes of each version.
+It includes neither Keycloak nor procrun, which the administrator downloads, nor the documentation, which stays
+here. To build one, tag the commit `v<version>` and run `scripts/make-release.sh <version>`; `CHANGELOG.md` lists the
+changes of each version.
 
 ## Licence
 

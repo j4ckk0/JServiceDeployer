@@ -4,13 +4,13 @@ rem Copyright 2026 j4ckk0
 rem ---------------------------------------------------------------------------
 rem Deploys Keycloak as a Windows service run by Apache Commons Daemon procrun, from the two zips
 rem given: Keycloak's and procrun's, downloaded beforehand from their publishers (see
-rem docs\HOWTO.md, step 1). Downloads nothing. Unzips, secures and configures Keycloak, then
+rem README.txt). Downloads nothing. Unzips, secures and configures Keycloak, then
 rem copies procrun and service.bat into its bin\ folder and runs 'bin\service.bat install', which
 rem then manages the service as Tomcat's does.
 rem
 rem Usage, as Administrator: deploy-keycloak-service.bat [OPTIONS] KEYCLOAK_ZIP PROCRUN_ZIP
 rem                          [INSTALL_ROOT] [SERVICE_NAME]
-rem Options: run with /?, or see README.md (docs\help.html).
+rem Options: run with /?. Documentation: https://github.com/j4ckk0/windows-service-scripts-for-keycloak
 rem Given only the two zips, it installs a trial setup: plain HTTP on port 8080, embedded database,
 rem not for production. /conf, /cert, /keystore or /hostname make it a production setup.
 rem Needs service.bat and procrun-release.properties next to this script, 64-bit Windows 10 1803 /
@@ -269,7 +269,7 @@ if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "PROCRUN_ARCH=arm64" & set "JAVA_A
 if not defined PROCRUN_ARCH call :fail "Unsupported processor architecture: %PROCESSOR_ARCHITECTURE%" & exit /b 1
 
 sc query "%SERVICE_NAME%" >nul 2>&1
-if not errorlevel 1 call :fail "A service named %SERVICE_NAME% already exists. Remove it first with undeploy-keycloak-service.bat %SERVICE_NAME%" & exit /b 1
+if not errorlevel 1 call :fail "A service named %SERVICE_NAME% already exists. Remove it first, with service.bat remove %SERVICE_NAME% in its Keycloak bin folder." & exit /b 1
 
 call :check_java || exit /b 1
 
@@ -478,7 +478,7 @@ if not defined TRIAL exit /b 0
 echo.
 echo TRIAL SETUP, NOT FOR PRODUCTION: plain HTTP, no fixed hostname, embedded database.
 echo   Admin console, from this server: http://localhost:%HTTP_PORT_USED%/admin
-echo   For production, deploy again with /conf, and /cert and /key or /keystore: see docs\HOWTO.md.
+echo   For production, deploy again with /conf, and /cert and /key or /keystore: see /?.
 exit /b 0
 
 :report_still_starting
@@ -578,7 +578,7 @@ echo With none of /conf, /cert, /keystore and /hostname: a trial setup, plain HT
 echo embedded database, not for production.
 echo   KEYCLOAK_ZIP  keycloak-^<version^>.zip from https://www.keycloak.org/downloads
 echo   PROCRUN_ZIP   commons-daemon-^<version^>-bin-windows.zip, from Apache Commons Daemon
-echo                 (where to download both zips: docs\HOWTO.md, step 1)
+echo                 (where to download both zips: README.txt)
 echo   INSTALL_ROOT  folder that receives keycloak-^<version^> (default: %ProgramFiles%\Keycloak)
 echo   SERVICE_NAME  service name, without spaces (default: Keycloak)
 echo.
@@ -767,7 +767,7 @@ rem Gets the keystore password (KC_HTTPS_KEY_STORE_PASSWORD, else a hidden promp
 rem opens the keystore with keytool, and writes the main and management password lines into the
 rem work folder. PowerShell does it all: the password never meets cmd's parsing or a command line.
 rem Keycloak reads the value twice, so \ is doubled and $ quadrupled; a \ before a $ and edge
-rem spaces cannot be written, and are refused. See README.md, "Details and limits".
+rem spaces cannot be written, and are refused. See the project's README.md, "Details and limits".
 rem keytool runs with -nowarn, and its stderr is not fatal: Windows PowerShell 5.1 makes it errors.
 :keystore_password
 set "KEYTOOL=%JAVA_HOME%\bin\keytool.exe"

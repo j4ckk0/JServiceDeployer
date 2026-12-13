@@ -15,7 +15,8 @@ You download two zips, in step 1. On the server:
   Keycloak is a Java program; the deployer finds the installed Java by itself.
 - This project's release, `windows-service-scripts-for-keycloak-<version>.zip`, from
   https://github.com/j4ckk0/windows-service-scripts-for-keycloak/releases, unzipped into `C:\Deploy\`. It creates
-  `C:\Deploy\windows-service-scripts-for-keycloak-<version>\`.
+  `C:\Deploy\windows-service-scripts-for-keycloak-<version>\`, with the deployer, `service.bat`,
+  `procrun-release.properties`, a short `README.txt` and `LICENSE`.
 
 ## Step 1: download the two zips
 
@@ -53,7 +54,7 @@ give the deployer the two zips. Replace `<version>` with the release's:
 
 ```bat
 cd /d C:\Deploy\windows-service-scripts-for-keycloak-<version>
-scripts\windows\deploy-keycloak-service.bat C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
+deploy-keycloak-service.bat C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
 ```
 
 The deployer checks the zips and Java before it changes anything. A problem stops it with an `ERROR:` line, and
@@ -159,15 +160,15 @@ embedded database goes with it: realms, users and settings created during the tr
 the new one. Recreate them in the production Keycloak, or export them first with `kc.bat export`.
 
 ```bat
-cd /d C:\Deploy\windows-service-scripts-for-keycloak-<version>
-scripts\windows\undeploy-keycloak-service.bat
+"C:\Program Files\Keycloak\keycloak-26.8.2\bin\service.bat" remove
 rmdir /s "C:\Program Files\Keycloak\keycloak-26.8.2"
 ```
 
-Then run the deployer with your files. With PEM files:
+Then run the deployer with your files, from the release's folder. With PEM files:
 
 ```bat
-scripts\windows\deploy-keycloak-service.bat ^
+cd /d C:\Deploy\windows-service-scripts-for-keycloak-<version>
+deploy-keycloak-service.bat ^
   /conf C:\Deploy\keycloak.conf ^
   /cert C:\Deploy\server.crt.pem /key C:\Deploy\server.key.pem ^
   /https-port 443 /firewall ^
@@ -206,7 +207,7 @@ configuration: see below.
 |---|---|
 | `Run this script from a command prompt opened as Administrator.` | Open the prompt with "Run as administrator" |
 | `No Java found` or `Keycloak needs Java 21 or later` | Install a 64-bit Java 21+, or give its folder with `/java-home "C:\Program Files\Java\jdk-21"` |
-| `A service named Keycloak already exists` | Remove it first: `scripts\windows\undeploy-keycloak-service.bat` |
+| `A service named Keycloak already exists` | Remove it first: `"C:\Program Files\Keycloak\keycloak-26.8.2\bin\service.bat" remove`, with the path of its Keycloak folder |
 | `... already exists; remove it or choose another INSTALL_ROOT` | An earlier install left its folder: delete it, or add another install folder after the two zips |
 | `... does not match the SHA-512 in procrun-release.properties` | The procrun zip is damaged or not version 1.6.1: download it again, from the address in step 1 |
 | `SHA-1 mismatch for ...` | The Keycloak zip is damaged, or its `.sha1` belongs to another version: download both again |
@@ -229,7 +230,7 @@ sc start Keycloak
 ```
 
 Run `kc.bat build` from a prompt without `KC_...` variables: Keycloak would read them as options. Or start again from
-scratch: undeploy, delete the Keycloak folder, and deploy again.
+scratch: remove the service, delete the Keycloak folder, and deploy again.
 
 ## Later tasks
 
@@ -244,14 +245,16 @@ new folder in its Java tab, then restart the service.
 **Upgrade Keycloak.**
 1. Back up the database.
 2. Download the new version's zip and `.sha1` (step 1).
-3. Remove the service: `scripts\windows\undeploy-keycloak-service.bat`. It keeps the old folder.
+3. Remove the service: `"C:\Program Files\Keycloak\keycloak-26.8.2\bin\service.bat" remove`. It keeps the old folder.
 4. Deploy the new zip with the same options.
 
 The new folder sits next to the old one. Keycloak updates the database itself when it first starts. Compare
 the new version's `bin\kc.bat` Java options with those in `bin\service.bat`, as the README explains.
 
-**Remove Keycloak.** Run `scripts\windows\undeploy-keycloak-service.bat`. It removes the service and its firewall
-rules, and keeps the Keycloak folder: delete it once you no longer need its configuration and logs.
+**Remove Keycloak.** Run `"C:\Program Files\Keycloak\keycloak-26.8.2\bin\service.bat" remove`. It stops and removes the service, and keeps the Keycloak
+folder: delete it once you no longer need its configuration and logs. Firewall rules the deployer opened stay: delete
+them with `netsh advfirewall firewall delete rule name="Keycloak Keycloak HTTPS"` (or `... HTTP`, `... management`).
+A later deploy replaces them anyway.
 
 Keycloak™ is a trademark of its respective owner, and Windows a trademark of Microsoft Corporation; this project is
 not affiliated with or endorsed by either. See the README.
