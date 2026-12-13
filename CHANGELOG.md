@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.1 (2026-12-13)
+
+- The download scripts are maintainer tools, no longer part of releases: `download-keycloak.bat` and
+  `download-procrun.bat` move from `scripts/windows/` to `scripts/`, next to their Linux versions.
+- `docs/HOWTO.md`, step 1, now says where to download the two zips, and how the deployer checks them.
+- The deployer's help no longer mentions the download scripts.
+- Given only the two zips, the deployer installs a trial setup that runs at once: plain HTTP on port 8080, no fixed
+  hostname, the embedded database, marked "not for production". `/conf`, `/cert`, `/keystore` or `/hostname` make it
+  a production setup, as before.
+- The deployer finds Java without `JAVA_HOME`: through `/java-home`, `JAVA_HOME`, or `java` on PATH.
+- `docs/HOWTO.md` starts with the trial, from the two zips only, then goes to production.
+
 ## 0.1.0 (2026-12-13)
 
 First release: a pre-release, as the Windows scripts have not run on Windows yet.

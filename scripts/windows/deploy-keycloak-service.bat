@@ -3,16 +3,18 @@ rem SPDX-License-Identifier: Apache-2.0
 rem Copyright 2026 j4ckk0
 rem ---------------------------------------------------------------------------
 rem Deploys Keycloak as a Windows service run by Apache Commons Daemon procrun, from the two zips
-rem given: Keycloak's and procrun's, downloaded beforehand (download-keycloak and download-procrun
-rem put them in externals\). Downloads nothing. Unzips, secures and configures Keycloak, then
+rem given: Keycloak's and procrun's, downloaded beforehand from their publishers (see
+rem docs\HOWTO.md, step 1). Downloads nothing. Unzips, secures and configures Keycloak, then
 rem copies procrun and service.bat into its bin\ folder and runs 'bin\service.bat install', which
 rem then manages the service as Tomcat's does.
 rem
 rem Usage, as Administrator: deploy-keycloak-service.bat [OPTIONS] KEYCLOAK_ZIP PROCRUN_ZIP
 rem                          [INSTALL_ROOT] [SERVICE_NAME]
 rem Options: run with /?, or see README.md (docs\help.html).
+rem Given only the two zips, it installs a trial setup: plain HTTP on port 8080, embedded database,
+rem not for production. /conf, /cert, /keystore or /hostname make it a production setup.
 rem Needs service.bat and procrun-release.properties next to this script, 64-bit Windows 10 1803 /
-rem Server 2019 or later, and a 64-bit Java 21+.
+rem Server 2019 or later, and a 64-bit Java 21+, found through JAVA_HOME, else through java on PATH.
 rem Exit codes: 0 done; 1 not installed; 3 installed, but Keycloak stopped while starting.
 rem ---------------------------------------------------------------------------
 setlocal EnableExtensions DisableDelayedExpansion
@@ -177,6 +179,15 @@ if not errorlevel 1 call :fail "%KC_CONF% already sets https-management-client-a
 if defined MGMT_PORT call :check_port "%MGMT_PORT%" /management-port http-management-port || exit /b 1
 if defined HTTPS_PORT call :check_port "%HTTPS_PORT%" /https-port https-port || exit /b 1
 if defined HTTP_PORT call :check_port "%HTTP_PORT%" /http-port http-port || exit /b 1
+rem Trial setup: with none of the settings a production Keycloak needs, a setup that runs at once,
+rem on plain HTTP, without a fixed hostname, on the embedded database. Windows Firewall keeps it
+rem local unless /firewall-http opens it.
+set "TRIAL="
+if not defined KC_CONF if not defined KC_CERT if not defined KC_KEYSTORE if not defined SERVER_HOSTNAME set "TRIAL=1"
+if defined TRIAL set "ENABLE_HTTP=1"
+if defined TRIAL if not "%CLIENT_CA_COUNT%"=="0" call :fail "/client-ca needs HTTPS: give /cert and /key, or /keystore, and /hostname or /conf." & exit /b 1
+if defined TRIAL if defined FIREWALL_HTTPS call :fail "A trial setup has no HTTPS port to open: use /firewall-http, or give /cert and /key, or /keystore." & exit /b 1
+
 rem The ports Keycloak will use: this script's options, else the /conf file's, else its defaults.
 set "MGMT_PORT_USED=9000"
 set "HTTPS_PORT_USED=8443"
@@ -417,6 +428,8 @@ if defined SERVER_HOSTNAME call :append_conf "Hostname" "hostname=%SERVER_HOSTNA
 if defined ENABLE_HTTP call :append_conf "Plain HTTP" "http-enabled=true" || exit /b 1
 if defined HTTP_PORT call :append_conf "HTTP port" "http-port=%HTTP_PORT%" || exit /b 1
 if defined PROXY_HEADERS call :append_conf "Reverse proxy headers" "proxy-headers=%PROXY_HEADERS%" || exit /b 1
+if defined TRIAL call :append_conf "Trial setup, not for production: no fixed hostname" "hostname-strict=false" || exit /b 1
+if defined TRIAL call :append_conf "Trial setup, not for production: the embedded database, in data\h2" "db=dev-file" || exit /b 1
 
 rem --- Service: Keycloak's bin\service.bat, as Tomcat's ------------------------------------
 rem Procrun goes into bin\ under service.bat's default names, with its licence and notice, which the
@@ -455,7 +468,17 @@ echo Keycloak is running. If it has no administrator yet, stop the service, then
 echo   sc stop %SERVICE_NAME%
 echo   "%KC_HOME%\bin\kc.bat" bootstrap-admin user --optimized
 echo   sc start %SERVICE_NAME%
+call :report_trial
 call :report_paths
+exit /b 0
+
+rem In a trial setup, says where the admin console is, and that it is not for production.
+:report_trial
+if not defined TRIAL exit /b 0
+echo.
+echo TRIAL SETUP, NOT FOR PRODUCTION: plain HTTP, no fixed hostname, embedded database.
+echo   Admin console, from this server: http://localhost:%HTTP_PORT_USED%/admin
+echo   For production, deploy again with /conf, and /cert and /key or /keystore: see docs\HOWTO.md.
 exit /b 0
 
 :report_still_starting
@@ -480,6 +503,10 @@ call :report_paths
 exit /b 3
 
 :report_not_started
+if defined TRIAL echo It is not started yet: start it with  sc start %SERVICE_NAME%
+if defined TRIAL call :report_trial
+if defined TRIAL call :report_paths
+if defined TRIAL exit /b 0
 echo It is not started yet. Before starting it:
 call :report_steps
 call :report_paths
@@ -546,13 +573,16 @@ echo   /heap-min MB, /heap-max MB  Java heap sizes (defaults: 64 and 512)
 echo   /startup MODE  auto (default), delayed or manual
 echo   /recovery     Windows restarts the service when it fails
 echo   /nostart      install the service without starting it (it is started by default)
+echo.
+echo With none of /conf, /cert, /keystore and /hostname: a trial setup, plain HTTP on port 8080,
+echo embedded database, not for production.
 echo   KEYCLOAK_ZIP  keycloak-^<version^>.zip from https://www.keycloak.org/downloads
 echo   PROCRUN_ZIP   commons-daemon-^<version^>-bin-windows.zip, from Apache Commons Daemon
-echo                 (download-keycloak and download-procrun put both zips in externals\)
+echo                 (where to download both zips: docs\HOWTO.md, step 1)
 echo   INSTALL_ROOT  folder that receives keycloak-^<version^> (default: %ProgramFiles%\Keycloak)
 echo   SERVICE_NAME  service name, without spaces (default: Keycloak)
 echo.
-echo Requires JAVA_HOME set to a 64-bit Java %MIN_JAVA_VERSION% or later.
+echo Requires a 64-bit Java %MIN_JAVA_VERSION% or later: JAVA_HOME, /java-home, or java on PATH.
 exit /b 1
 
 rem Checks that file %1, given with option %2, exists and holds the PEM marker %3 of a %~4.
@@ -787,9 +817,14 @@ if %WAIT_LEFT% GTR 0 goto :start_service_wait
 exit /b 3
 
 rem Checks that JAVA_HOME holds a Java the service can load: version and architecture
-rem from its 'release' file, and the server jvm.dll that procrun loads.
+rem from its 'release' file, and the server jvm.dll that procrun loads. Without JAVA_HOME, takes the
+rem Java that 'java' on PATH runs: java.home in its settings, which are not translated.
 :check_java
-if not defined JAVA_HOME call :fail "JAVA_HOME is not set. Set it to a 64-bit Java %MIN_JAVA_VERSION% or later." & exit /b 1
+if defined JAVA_HOME goto :java_home_known
+for /f "tokens=1,* delims==" %%a in ('java -XshowSettings:properties -version 2^>^&1 ^| findstr /c:"java.home ="') do set "JAVA_HOME=%%b"
+if not defined JAVA_HOME call :fail "No Java found: install a 64-bit Java %MIN_JAVA_VERSION% or later, or give its folder with /java-home." & exit /b 1
+if "%JAVA_HOME:~0,1%"==" " set "JAVA_HOME=%JAVA_HOME:~1%"
+:java_home_known
 set "JAVA_HOME=%JAVA_HOME:"=%"
 if "%JAVA_HOME:~-1%"=="\" set "JAVA_HOME=%JAVA_HOME:~0,-1%"
 if not exist "%JAVA_HOME%\bin\server\jvm.dll" call :fail "No %JAVA_HOME%\bin\server\jvm.dll: JAVA_HOME must point to a Java %MIN_JAVA_VERSION%+ JDK or JRE." & exit /b 1

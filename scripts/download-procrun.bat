@@ -2,9 +2,9 @@
 rem SPDX-License-Identifier: Apache-2.0
 rem Copyright 2026 j4ckk0
 rem ---------------------------------------------------------------------------
-rem Downloads Apache Commons Daemon procrun, the second zip deploy-keycloak-service.bat takes,
-rem into this project's externals\procrun\ (or FOLDER), and checks it against the SHA-512 pinned
-rem in procrun-release.properties. A valid zip already there is kept.
+rem Maintainer tool, not part of releases. Downloads Apache Commons Daemon procrun, the second zip
+rem deploy-keycloak-service.bat takes, into this project's externals\procrun\ (or FOLDER), and
+rem checks it against the SHA-512 pinned in windows\procrun-release.properties. A valid zip already there is kept.
 rem
 rem Usage: download-procrun.bat [FOLDER]
 rem Exit codes: 0 ready; 1 download failed, or the zip does not match the pinned SHA-512.
@@ -13,11 +13,11 @@ setlocal EnableExtensions DisableDelayedExpansion
 
 set "SCRIPT_DIR=%~dp0"
 if "%~1"=="/?" goto :usage
-for %%d in ("%SCRIPT_DIR%..\..\externals\procrun") do set "TARGET_DIR=%%~fd"
+for %%d in ("%SCRIPT_DIR%..\externals\procrun") do set "TARGET_DIR=%%~fd"
 if not "%~1"=="" set "TARGET_DIR=%~f1"
 
-set "PROCRUN_RELEASE=%SCRIPT_DIR%procrun-release.properties"
-if not exist "%PROCRUN_RELEASE%" call :fail "procrun-release.properties is missing: keep it next to this script." & exit /b 1
+set "PROCRUN_RELEASE=%SCRIPT_DIR%windows\procrun-release.properties"
+if not exist "%PROCRUN_RELEASE%" call :fail "Missing %PROCRUN_RELEASE%" & exit /b 1
 set "PROCRUN_VERSION="
 set "PROCRUN_ZIP="
 set "PROCRUN_URL="

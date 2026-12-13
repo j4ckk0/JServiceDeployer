@@ -5,9 +5,9 @@ Windows as a proper service, run by [Apache Commons Daemon procrun](https://comm
 the way Tomcat and ApacheDS are. Once deployed, the service is managed with a `bin\service.bat` that takes the
 commands of Apache Tomcat's own `bin\service.bat`.
 
-Two zips go in, downloaded beforehand: Keycloak's, from https://www.keycloak.org/downloads, and procrun's, from
-Apache Commons Daemon. Both are third-party components, which this project never stores: the download scripts put
-them in `externals/`, and the Windows deployer takes them, with a Java 21+, to install the service. Its options cover the usual production needs: HTTPS certificates or keystores, trusted CAs, client certificates
+Two zips go in, downloaded beforehand from their publishers: Keycloak's, from https://www.keycloak.org/downloads,
+and procrun's, from Apache Commons Daemon. Both are third-party components, which this project never stores or
+ships: the Windows deployer takes them, with a Java 21+, to install the service. Its options cover the usual production needs: HTTPS certificates or keystores, trusted CAs, client certificates
 (mutual TLS), ports, firewall rules, a reverse proxy, Java memory and Windows service settings.
 
 **To deploy on Windows, follow [docs/HOWTO.md](docs/HOWTO.md)**: a step-by-step guide for one typical production
@@ -19,19 +19,29 @@ setup. This README is the reference: every script, option and limit.
 |---|---|---|
 | `scripts/download-keycloak.sh` | Linux | Downloads Keycloak's zip, and its `.sha1`, into `externals/keycloak/`, and unzips it |
 | `scripts/download-procrun.sh` | Linux | Downloads procrun's zip into `externals/procrun/`, and unzips it |
+| `scripts/download-keycloak.bat` | Windows | Downloads Keycloak's zip, and its `.sha1`, into `externals\keycloak\` |
+| `scripts/download-procrun.bat` | Windows | Downloads procrun's zip into `externals\procrun\` |
 | `scripts/start-keycloak-dev.sh` | Linux | Starts the downloaded Keycloak in development mode |
-| `scripts/windows/download-keycloak.bat` | Windows | Downloads Keycloak's zip, and its `.sha1`, into `externals\keycloak\` |
 | `scripts/windows/deploy-keycloak-service.bat` | Windows | Deploys Keycloak from the two zips as a Windows service |
-| `scripts/windows/download-procrun.bat` | Windows | Downloads procrun's zip into `externals\procrun\` |
 | `scripts/windows/procrun-release.properties` | Windows | The procrun release to use: version, URL, pinned SHA-512 |
 | `scripts/windows/service.bat` | Windows | Installs or removes the service, as Tomcat's `bin\service.bat`; the deployer copies it into Keycloak's `bin\` |
 | `scripts/windows/undeploy-keycloak-service.bat` | Windows | Removes a deployed service and its firewall rules |
 | `scripts/generate-help.py` | anywhere | Builds `docs/help.html` from this README, and `docs/howto.html` from `docs/HOWTO.md` |
 | `scripts/make-release.sh` | Linux | Builds a release zip from a git tag: the Windows scripts, docs, README, LICENSE and NOTICE |
 
+Releases hold `scripts/windows/` only. The scripts directly in `scripts/` are maintainer tools: they stay in this
+repository.
+
 ## Getting the two zips
 
-The zips are downloaded into `externals/`, which git ignores, on Linux or on Windows:
+**Administrators** download them from their publishers, as [docs/HOWTO.md](docs/HOWTO.md) explains in its step 1:
+
+| Zip | Where | Checked by the deployer against |
+|---|---|---|
+| `keycloak-26.8.2.zip`, with its `.sha1` | https://www.keycloak.org/downloads (https://github.com/keycloak/keycloak/releases/download/26.8.2/keycloak-26.8.2.zip) | the `.sha1` file next to it |
+| `commons-daemon-1.6.1-bin-windows.zip` | https://archive.apache.org/dist/commons/daemon/binaries/windows/commons-daemon-1.6.1-bin-windows.zip | the SHA-512 pinned in `procrun-release.properties` |
+
+**Maintainers** of this project get them with the download scripts, which put them in `externals/`, ignored by git:
 
 ```sh
 scripts/download-keycloak.sh          # the latest version listed on https://www.keycloak.org/downloads
@@ -40,18 +50,11 @@ scripts/download-procrun.sh           # the release in scripts/windows/procrun-r
 ```
 
 ```bat
-scripts\windows\download-keycloak.bat
-scripts\windows\download-procrun.bat
+scripts\download-keycloak.bat
+scripts\download-procrun.bat
 ```
 
-| What | Where | Checked against |
-|---|---|---|
-| Keycloak | `externals/keycloak/keycloak-<version>.zip`, with its `.sha1` | the SHA-1 published with the release |
-| procrun | `externals/procrun/commons-daemon-<version>-bin-windows.zip` | the SHA-512 pinned in `procrun-release.properties` |
-
-The Linux scripts also unzip each zip next to it, for development; the Windows scripts only download. Run again, a
-script skips what is done. For an offline server, download the zips elsewhere and copy them along: the deployer
-downloads nothing.
+The Linux scripts also unzip each zip next to it, for development. Run again, a script skips what is done.
 
 ## Developing on Linux
 
@@ -75,71 +78,80 @@ mode uses plain HTTP and an embedded H2 database, in the Keycloak folder's `data
 
 - 64-bit Windows 10 1803, Windows Server 2019 or later (for `tar.exe` and `curl.exe`; older versions fall back on
   PowerShell).
-- A 64-bit Java 21 or later, JDK or JRE, in `JAVA_HOME` or given with `/java-home`. Install it in a folder the
+- A 64-bit Java 21 or later, JDK or JRE: the deployer takes `/java-home`, else `JAVA_HOME`, else the Java that `java`
+  on PATH runs. Install it in a folder the
   service account can read, such as `C:\Program Files`, not under a user profile.
 - A command prompt opened as Administrator, in 64-bit `cmd.exe`.
 - `deploy-keycloak-service.bat`, `service.bat` and `procrun-release.properties` in the same folder.
-- The two zips, from [Getting the two zips](#getting-the-two-zips): Keycloak's, and procrun 1.6.1's, which Keycloak's
+- The two zips, downloaded as [Getting the two zips](#getting-the-two-zips) explains: Keycloak's, and procrun 1.6.1's, which Keycloak's
   zip does not include. The deployer checks procrun's against the SHA-512 pinned in `procrun-release.properties`, and
   Keycloak's against the `.sha1` file next to it, if present.
 
 ### Quick start
 
-From the project folder, in an administrator prompt, with the two zips in `externals\`:
+From the folder of this project's release, in an administrator prompt, with the two zips in `C:\Deploy\`:
 
 ```bat
-scripts\windows\deploy-keycloak-service.bat externals\keycloak\keycloak-26.8.2.zip externals\procrun\commons-daemon-1.6.1-bin-windows.zip
+scripts\windows\deploy-keycloak-service.bat C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
 ```
 
-This installs Keycloak into `C:\Program Files\Keycloak\keycloak-26.8.2` as the service `Keycloak`, and starts it.
-With the zip's `keycloak.conf`, which sets nothing, Keycloak stops at once: a production Keycloak needs at least a
-hostname and HTTPS. The deployer then shows the end of Keycloak's logs and the steps to follow, and exits with code
-3; the service stays installed. Give the configuration with the options below to have it start the first time.
+This installs Keycloak into `C:\Program Files\Keycloak\keycloak-26.8.2` as the service `Keycloak`, and starts it,
+in a **trial setup**: with none of `/conf`, `/cert`, `/keystore` and `/hostname`, the deployer configures:
+- plain HTTP on port 8080, without a fixed hostname;
+- the embedded database, in `data\h2\`.
+
+Windows Firewall keeps it local unless `/firewall-http` opens it. The admin console is at
+http://localhost:8080/admin, on the server. The deployer marks the setup "not for production", and refuses
+`/client-ca` and `/firewall` with it, as it has no HTTPS.
+
+Any of those four options makes it a production setup instead: Keycloak then needs at least a hostname and HTTPS,
+and stops at once without them. The deployer then shows the end of Keycloak's logs and the steps to follow, and exits
+with code 3; the service stays installed. [docs/HOWTO.md](docs/HOWTO.md) goes from the trial to production.
 
 ### Common setups
 
 **HTTPS with a PEM certificate**, and a `keycloak.conf` holding the hostname and the database:
 
 ```bat
-scripts\windows\deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /cert C:\Config\server.crt.pem /key C:\Config\server.key.pem /https-port 443 /firewall externals\keycloak\keycloak-26.8.2.zip externals\procrun\commons-daemon-1.6.1-bin-windows.zip
+scripts\windows\deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /cert C:\Config\server.crt.pem /key C:\Config\server.key.pem /https-port 443 /firewall C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
 ```
 
 **HTTPS with a keystore**. The deployer asks for its password, or takes it from `KC_HTTPS_KEY_STORE_PASSWORD`:
 
 ```bat
-scripts\windows\deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /firewall externals\keycloak\keycloak-26.8.2.zip externals\procrun\commons-daemon-1.6.1-bin-windows.zip
+scripts\windows\deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /firewall C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
 ```
 
 **Behind a reverse proxy** that handles HTTPS, with no `keycloak.conf` of your own:
 
 ```bat
-scripts\windows\deploy-keycloak-service.bat /hostname https://sso.example.com /http-enabled /proxy-headers xforwarded /firewall-http externals\keycloak\keycloak-26.8.2.zip externals\procrun\commons-daemon-1.6.1-bin-windows.zip
+scripts\windows\deploy-keycloak-service.bat /hostname https://sso.example.com /http-enabled /proxy-headers xforwarded /firewall-http C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
 ```
 
 **Trusting a company CA** for LDAPS, identity providers or the database:
 
 ```bat
-scripts\windows\deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /truststore C:\Config\corp-root-ca.pem /truststore C:\Config\ldap-ca.pem externals\keycloak\keycloak-26.8.2.zip externals\procrun\commons-daemon-1.6.1-bin-windows.zip
+scripts\windows\deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /truststore C:\Config\corp-root-ca.pem /truststore C:\Config\ldap-ca.pem C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
 ```
 
 **Client certificates (mutual TLS)** required on the main port, while health checks on the management port need
 none:
 
 ```bat
-scripts\windows\deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /client-ca C:\Config\users-ca.pem /client-auth required /management-client-auth none externals\keycloak\keycloak-26.8.2.zip externals\procrun\commons-daemon-1.6.1-bin-windows.zip
+scripts\windows\deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /client-ca C:\Config\users-ca.pem /client-auth required /management-client-auth none C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
 ```
 
 **A production service**, with more memory, started after a database on the same machine, and restarted by Windows
 if it fails:
 
 ```bat
-scripts\windows\deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /heap-max 2048 /startup delayed /recovery /firewall externals\keycloak\keycloak-26.8.2.zip externals\procrun\commons-daemon-1.6.1-bin-windows.zip
+scripts\windows\deploy-keycloak-service.bat /conf C:\Config\keycloak.conf /keystore C:\Config\server.p12 /heap-max 2048 /startup delayed /recovery /firewall C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
 ```
 
 **A second instance** in another folder, under another service name, installed but not started:
 
 ```bat
-scripts\windows\deploy-keycloak-service.bat /nostart externals\keycloak\keycloak-26.8.2.zip externals\procrun\commons-daemon-1.6.1-bin-windows.zip D:\Apps\Keycloak KeycloakTest
+scripts\windows\deploy-keycloak-service.bat /nostart C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip D:\Apps\Keycloak KeycloakTest
 ```
 
 ### Options
@@ -222,7 +234,7 @@ default.
 
 | Option | Meaning | Default |
 |---|---|---|
-| `/java-home DIR` | Java to use, instead of `JAVA_HOME` | `JAVA_HOME` |
+| `/java-home DIR` | Java to use | `JAVA_HOME`, else the Java that `java` on PATH runs |
 | `/heap-min MB` | Initial Java heap, in MB | 64 |
 | `/heap-max MB` | Maximum Java heap, in MB | 512 |
 | `/startup MODE` | `auto`; `delayed`: automatic, after the other automatic services; or `manual` | `auto` |
@@ -426,7 +438,8 @@ administrator needs:
 - `docs\`;
 - this README, `LICENSE`, `NOTICE` and `CHANGELOG.md`.
 
-It includes neither Keycloak nor procrun: download them as `docs/HOWTO.md` explains. To build one, tag the commit
+It includes neither Keycloak nor procrun, nor the maintainer scripts: download the two zips as `docs/HOWTO.md`
+explains. To build one, tag the commit
 `v<version>` and run `scripts/make-release.sh <version>`; `CHANGELOG.md` lists the changes of each version.
 
 ## Licence

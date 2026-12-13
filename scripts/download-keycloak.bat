@@ -2,8 +2,8 @@
 rem SPDX-License-Identifier: Apache-2.0
 rem Copyright 2026 j4ckk0
 rem ---------------------------------------------------------------------------
-rem Downloads the Keycloak server zip, the first zip deploy-keycloak-service.bat takes, into this
-rem project's externals\keycloak\, with its published .sha1 file, and checks it. The .sha1 file is
+rem Maintainer tool, not part of releases. Downloads the Keycloak server zip, the first zip
+rem deploy-keycloak-service.bat takes, into this project's externals\keycloak\, with its published .sha1 file, and checks it. The .sha1 file is
 rem kept next to the zip, as the deployer checks the zip against it again. A valid zip already
 rem there is kept.
 rem
@@ -17,7 +17,7 @@ set "SCRIPT_DIR=%~dp0"
 set "DOWNLOADS_PAGE=https://www.keycloak.org/downloads"
 set "RELEASES_URL=https://github.com/keycloak/keycloak/releases/download"
 if "%~1"=="/?" goto :usage
-for %%d in ("%SCRIPT_DIR%..\..\externals\keycloak") do set "TARGET_DIR=%%~fd"
+for %%d in ("%SCRIPT_DIR%..\externals\keycloak") do set "TARGET_DIR=%%~fd"
 
 set "KEYCLOAK_VERSION=%~1"
 if defined KEYCLOAK_VERSION goto :version_known
@@ -61,7 +61,7 @@ exit /b 0
 rem --- Subroutines ----------------------------------------------------------------
 
 :usage
-echo Downloads the Keycloak server zip for deploy-keycloak-service.bat into externals\keycloak.
+echo Downloads the Keycloak server zip for deploy-keycloak-service.bat into this project's externals\keycloak.
 echo.
 echo Usage: download-keycloak.bat [VERSION]
 echo   VERSION  e.g. 26.8.2 (default: the latest on %DOWNLOADS_PAGE%)

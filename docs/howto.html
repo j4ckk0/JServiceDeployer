@@ -86,14 +86,15 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
 <nav aria-label="Contents">
 <p class="project">Deploying Keycloak as a Windows service, step by step</p>
 <ol>
-<li class="level-2"><a href="#before-you-start">Before you start</a></li>
-<li class="level-2"><a href="#step-1-get-the-two-zips">Step 1: get the two zips</a></li>
-<li class="level-2"><a href="#step-2-check-java">Step 2: check Java</a></li>
-<li class="level-2"><a href="#step-3-write-keycloak-conf">Step 3: write keycloak.conf</a></li>
-<li class="level-2"><a href="#step-4-prepare-the-https-certificate">Step 4: prepare the HTTPS certificate</a></li>
-<li class="level-2"><a href="#step-5-run-the-deployer">Step 5: run the deployer</a></li>
-<li class="level-2"><a href="#step-6-create-the-first-administrator">Step 6: create the first administrator</a></li>
-<li class="level-2"><a href="#step-7-check-that-it-works">Step 7: check that it works</a></li>
+<li class="level-2"><a href="#what-you-need">What you need</a></li>
+<li class="level-2"><a href="#step-1-download-the-two-zips">Step 1: download the two zips</a></li>
+<li class="level-2"><a href="#step-2-run-the-deployer">Step 2: run the deployer</a></li>
+<li class="level-2"><a href="#step-3-create-the-first-administrator">Step 3: create the first administrator</a></li>
+<li class="level-2"><a href="#step-4-check-that-it-works">Step 4: check that it works</a></li>
+<li class="level-2"><a href="#going-to-production">Going to production</a></li>
+<li class="level-3"><a href="#write-keycloak-conf">Write keycloak.conf</a></li>
+<li class="level-3"><a href="#prepare-the-https-certificate">Prepare the HTTPS certificate</a></li>
+<li class="level-3"><a href="#deploy-again">Deploy again</a></li>
 <li class="level-2"><a href="#if-something-goes-wrong">If something goes wrong</a></li>
 <li class="level-2"><a href="#later-tasks">Later tasks</a></li>
 </ol>
@@ -103,30 +104,55 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
 <h1>Deploying Keycloak as a Windows service, step by step</h1>
 <p>Help, generated from HOWTO.md</p>
 </header>
-<p>This guide takes you from nothing to Keycloak™ running as a Windows service, started with Windows, on HTTPS, with its own database. It follows one typical production setup. Every option, and the other setups, are in the project's <code>README.md</code>.</p>
-<p>At the end, you will have:</p>
-<ul><li>Keycloak in <code>C:\Program Files\Keycloak\keycloak-26.8.2</code>, run by the Windows service <code>Keycloak</code>;</li><li>the service started automatically with Windows, and restarted by Windows if it fails;</li><li>HTTPS on port 443, open in Windows Firewall;</li><li>a first administrator to log in to the admin console.</li></ul>
-<p>Versions below are those of this guide: Keycloak 26.8.2 and procrun 1.6.1. Use yours.</p>
-<h2 id="before-you-start"><a class="anchor" href="#before-you-start">Before you start</a></h2>
-<p>You need:</p>
-<div class="table"><table><thead><tr><th>What</th><th>Details</th></tr></thead><tbody><tr><td>The server</td><td>64-bit Windows Server 2019, Windows 10 1803, or later, and an administrator account on it</td></tr><tr><td>Java</td><td>A 64-bit Java 21 or later, JDK or JRE, installed in a folder every account can read, such as <code>C:\Program Files\...</code></td></tr><tr><td>This project</td><td>The project folder on the server, for instance <code>C:\Deploy\windows-service-scripts-for-keycloak</code></td></tr><tr><td>A hostname</td><td>The name users will reach Keycloak at, for instance <code>sso.example.com</code>, in your DNS</td></tr><tr><td>An HTTPS certificate</td><td>For that hostname: a certificate and its private key in PEM format, or a <code>.p12</code> / <code>.pfx</code> keystore</td></tr><tr><td>A database</td><td>An empty database and a user who owns it, on PostgreSQL, MySQL, MariaDB or SQL Server</td></tr></tbody></table></div>
-<p>Keycloak can run without a database server, on an embedded database, but only for trials: do not use that in production.</p>
-<h2 id="step-1-get-the-two-zips"><a class="anchor" href="#step-1-get-the-two-zips">Step 1: get the two zips</a></h2>
-<p>The deployer works from two zips: Keycloak's, and procrun's, the Apache Commons Daemon program that runs Keycloak as a service. Download them on any machine with Internet access, from the project folder:</p>
-<pre data-lang="bat"><code>scripts\windows\download-keycloak.bat
-scripts\windows\download-procrun.bat</code></pre>
-<p>On Linux, <code>scripts/download-keycloak.sh</code> and <code>scripts/download-procrun.sh</code> do the same. Each script checks what it downloads, and puts it in <code>externals\</code>:</p>
-<pre><code>externals\keycloak\keycloak-26.8.2.zip
-externals\keycloak\keycloak-26.8.2.zip.sha1
-externals\procrun\commons-daemon-1.6.1-bin-windows.zip</code></pre>
-<p>If the server has no Internet access, copy the project folder to it, <code>externals\</code> included. The deployer itself downloads nothing.</p>
-<h2 id="step-2-check-java"><a class="anchor" href="#step-2-check-java">Step 2: check Java</a></h2>
-<p>On the server, open a command prompt <strong>as Administrator</strong> (right-click, "Run as administrator"). Check Java:</p>
-<pre data-lang="bat"><code>&quot;%JAVA_HOME%\bin\java&quot; -version</code></pre>
-<p>The output must show version 21 or later, and <code>64-Bit</code>. If <code>JAVA_HOME</code> is not set, either set it for this prompt:</p>
-<pre data-lang="bat"><code>set &quot;JAVA_HOME=C:\Program Files\Java\jdk-21&quot;</code></pre>
-<p>or give that folder to the deployer later, with <code>/java-home &quot;C:\Program Files\Java\jdk-21&quot;</code>. Use your Java's real folder.</p>
-<h2 id="step-3-write-keycloak-conf"><a class="anchor" href="#step-3-write-keycloak-conf">Step 3: write keycloak.conf</a></h2>
+<p>This guide installs Keycloak™ as a Windows service from two zips, and nothing else:</p>
+<ul><li><strong>Steps 1 to 4</strong> give you a trial Keycloak running as a service in a few minutes.</li><li><strong>Going to production</strong> then adds a hostname, HTTPS and a database.</li></ul>
+<p>Every option, and other setups, are in the project's <code>README.md</code>. Versions below are those of this guide: Keycloak 26.8.2 and procrun 1.6.1. Use yours.</p>
+<h2 id="what-you-need"><a class="anchor" href="#what-you-need">What you need</a></h2>
+<p>You download two zips, in step 1. On the server:</p>
+<ul><li>64-bit Windows Server 2019, Windows 10 1803, or later, and an administrator account.</li><li>A 64-bit Java 21 or later, JDK or JRE, installed in a folder every account can read, such as <code>C:\Program Files\...</code>. Keycloak is a Java program; the deployer finds the installed Java by itself.</li><li>This project's release, <code>windows-service-scripts-for-keycloak-&lt;version&gt;.zip</code>, from <a href="https://github.com/j4ckk0/windows-service-scripts-for-keycloak/releases">https://github.com/j4ckk0/windows-service-scripts-for-keycloak/releases</a>, unzipped into <code>C:\Deploy\</code>. It creates <code>C:\Deploy\windows-service-scripts-for-keycloak-&lt;version&gt;\</code>.</li></ul>
+<h2 id="step-1-download-the-two-zips"><a class="anchor" href="#step-1-download-the-two-zips">Step 1: download the two zips</a></h2>
+<p>The deployer works from two zips, which you download from their publishers: Keycloak's, and procrun's, the Apache Commons Daemon program that runs Keycloak as a service. Put them in one folder on the server, for instance <code>C:\Deploy\</code>. If the server has no Internet access, download them on another computer and copy them over: the deployer itself downloads nothing.</p>
+<p><strong>Keycloak:</strong> from <a href="https://www.keycloak.org/downloads">https://www.keycloak.org/downloads</a>, the server zip, <code>keycloak-26.8.2.zip</code> for the version of this guide. It links to the release on GitHub, from which you also need the <code>.sha1</code> file:</p>
+<ul><li><a href="https://github.com/keycloak/keycloak/releases/download/26.8.2/keycloak-26.8.2.zip">https://github.com/keycloak/keycloak/releases/download/26.8.2/keycloak-26.8.2.zip</a></li><li><a href="https://github.com/keycloak/keycloak/releases/download/26.8.2/keycloak-26.8.2.zip.sha1">https://github.com/keycloak/keycloak/releases/download/26.8.2/keycloak-26.8.2.zip.sha1</a></li></ul>
+<p>Keep <code>keycloak-26.8.2.zip.sha1</code> next to the zip: the deployer checks the zip against it.</p>
+<p><strong>Procrun:</strong> Apache Commons Daemon 1.6.1 for Windows, <code>commons-daemon-1.6.1-bin-windows.zip</code>, from the Apache archive:</p>
+<ul><li><a href="https://archive.apache.org/dist/commons/daemon/binaries/windows/commons-daemon-1.6.1-bin-windows.zip">https://archive.apache.org/dist/commons/daemon/binaries/windows/commons-daemon-1.6.1-bin-windows.zip</a></li></ul>
+<p>Use exactly this version: the deployer checks the zip against the SHA-512 it has pinned for 1.6.1, and refuses any other. The project's page, <a href="https://commons.apache.org/proper/commons-daemon/">https://commons.apache.org/proper/commons-daemon/</a>, describes procrun.</p>
+<p>You should now have:</p>
+<pre><code>C:\Deploy\keycloak-26.8.2.zip
+C:\Deploy\keycloak-26.8.2.zip.sha1
+C:\Deploy\commons-daemon-1.6.1-bin-windows.zip</code></pre>
+<h2 id="step-2-run-the-deployer"><a class="anchor" href="#step-2-run-the-deployer">Step 2: run the deployer</a></h2>
+<p>Open a command prompt <strong>as Administrator</strong> (right-click, "Run as administrator"). Go to the release's folder, and give the deployer the two zips. Replace <code>&lt;version&gt;</code> with the release's:</p>
+<pre data-lang="bat"><code>cd /d C:\Deploy\windows-service-scripts-for-keycloak-&lt;version&gt;
+scripts\windows\deploy-keycloak-service.bat C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip</code></pre>
+<p>The deployer checks the zips and Java before it changes anything. A problem stops it with an <code>ERROR:</code> line, and nothing is installed: see <a href="#if-something-goes-wrong">If something goes wrong</a>. Then it:</p>
+<ol><li>unzips Keycloak into <code>C:\Program Files\Keycloak\keycloak-26.8.2</code>;</li><li>sets the permissions;</li><li>configures a trial setup;</li><li>builds Keycloak;</li><li>installs the service <code>Keycloak</code>, started automatically with Windows;</li><li>starts it.</li></ol>
+<p>It takes a minute or two, and ends with:</p>
+<pre><code>Service Keycloak installed: Keycloak 26.8.2 in C:\Program Files\Keycloak\keycloak-26.8.2
+It starts automatically with Windows.
+Keycloak is running. If it has no administrator yet, stop the service, then create one:
+...
+TRIAL SETUP, NOT FOR PRODUCTION: plain HTTP, no fixed hostname, embedded database.
+  Admin console, from this server: http://localhost:8080/admin</code></pre>
+<p>The trial setup:</p>
+<ul><li><strong>Plain HTTP</strong> on port 8080, without a fixed hostname;</li><li><strong>Embedded database</strong>, in <code>C:\Program Files\Keycloak\keycloak-26.8.2\data\h2\</code>;</li><li><strong>Local only:</strong> Windows Firewall, when on, as by default, keeps it reachable from the server only.</li></ul>
+<p>It is meant for trying Keycloak and the service, not for real users: see <a href="#going-to-production">Going to production</a>.</p>
+<h2 id="step-3-create-the-first-administrator"><a class="anchor" href="#step-3-create-the-first-administrator">Step 3: create the first administrator</a></h2>
+<p>A new Keycloak has no administrator. Create one, from the same administrator prompt:</p>
+<pre data-lang="bat"><code>sc stop Keycloak
+&quot;C:\Program Files\Keycloak\keycloak-26.8.2\bin\kc.bat&quot; bootstrap-admin user --optimized
+sc start Keycloak</code></pre>
+<p><code>bootstrap-admin</code> asks for a user name and a password. It creates a temporary administrator: log in with it, then create your permanent administrators in the admin console, and delete the temporary one.</p>
+<h2 id="step-4-check-that-it-works"><a class="anchor" href="#step-4-check-that-it-works">Step 4: check that it works</a></h2>
+<ul><li><code>sc query Keycloak</code> shows <code>RUNNING</code>.</li><li>On the server, <a href="http://localhost:8080/admin">http://localhost:8080/admin</a> shows the admin console, and the temporary administrator can log in.</li></ul>
+<p>The logs are in <code>C:\Program Files\Keycloak\keycloak-26.8.2\data\log\</code>:</p>
+<ul><li><code>keycloak-stdout.&lt;date&gt;.log</code>: Keycloak's own log;</li><li><code>keycloak-stderr.&lt;date&gt;.log</code>: its errors;</li><li><code>procrun.&lt;date&gt;.log</code>: the service's start and stop.</li></ul>
+<h2 id="going-to-production"><a class="anchor" href="#going-to-production">Going to production</a></h2>
+<p>A production Keycloak needs three more things:</p>
+<div class="table"><table><thead><tr><th>What</th><th>Details</th></tr></thead><tbody><tr><td>A hostname</td><td>The name users will reach Keycloak at, for instance <code>sso.example.com</code>, in your DNS</td></tr><tr><td>An HTTPS certificate</td><td>For that hostname: a certificate and its private key in PEM format, or a <code>.p12</code> / <code>.pfx</code> keystore</td></tr><tr><td>A database</td><td>An empty database and a user who owns it, on PostgreSQL, MySQL, MariaDB or SQL Server</td></tr></tbody></table></div>
+<p>Then you deploy again, with them.</p>
+<h3 id="write-keycloak-conf"><a class="anchor" href="#write-keycloak-conf">Write keycloak.conf</a></h3>
 <p>Create a file, for instance <code>C:\Deploy\keycloak.conf</code>, with your hostname and database:</p>
 <pre data-lang="properties"><code>hostname=https://sso.example.com
 db=postgres
@@ -135,44 +161,33 @@ db-url-database=keycloak
 db-username=keycloak
 db-password=the-database-password</code></pre>
 <p>For another database, set <code>db</code> to <code>mysql</code>, <code>mariadb</code> or <code>mssql</code>; Keycloak includes their drivers. In a password, write <code>\\</code> for a <code>\</code>, and <code>$$</code> for a <code>$</code>: <code>keycloak.conf</code> gives both a special meaning.</p>
-<p>Do not put the HTTPS certificate or the ports in this file: the deployer's options set them, in step 5. Keep the file private: it holds the database password. The deployer installs it where only administrators and the service can read it.</p>
-<h2 id="step-4-prepare-the-https-certificate"><a class="anchor" href="#step-4-prepare-the-https-certificate">Step 4: prepare the HTTPS certificate</a></h2>
+<p>Do not put the HTTPS certificate or the ports in this file: the deployer's options set them. Keep the file private: it holds the database password. The deployer installs it where only administrators and the service can read it.</p>
+<h3 id="prepare-the-https-certificate"><a class="anchor" href="#prepare-the-https-certificate">Prepare the HTTPS certificate</a></h3>
 <p>Put your certificate files somewhere on the server, for instance in <code>C:\Deploy\</code>. Use one of these two forms:</p>
 <ul><li><strong>PEM files:</strong> <code>server.crt.pem</code>, the certificate followed by its chain, and <code>server.key.pem</code>, its private key.</li><li><strong>A keystore:</strong> <code>server.p12</code> (or <code>.pfx</code>, or <code>.jks</code>), with its password. The deployer asks for the password, or reads it from the <code>KC_HTTPS_KEY_STORE_PASSWORD</code> variable. It never appears on a command line.</li></ul>
 <p>If Keycloak must trust a company CA, for instance to reach the database or an LDAP directory over TLS, export that CA certificate in PEM format too, for instance <code>C:\Deploy\company-ca.pem</code>. A DER <code>.cer</code> file converts with:</p>
 <pre data-lang="bat"><code>certutil -encode company-ca.cer company-ca.pem</code></pre>
-<h2 id="step-5-run-the-deployer"><a class="anchor" href="#step-5-run-the-deployer">Step 5: run the deployer</a></h2>
-<p>In the administrator prompt, go to the project folder and run the deployer. With PEM files:</p>
-<pre data-lang="bat"><code>cd /d C:\Deploy\windows-service-scripts-for-keycloak
-scripts\windows\deploy-keycloak-service.bat ^
+<h3 id="deploy-again"><a class="anchor" href="#deploy-again">Deploy again</a></h3>
+<p>Remove the trial service, then delete the trial's folder, <code>C:\Program Files\Keycloak\keycloak-26.8.2</code>. Its embedded database goes with it: realms, users and settings created during the trial stay in that database, not in the new one. Recreate them in the production Keycloak, or export them first with <code>kc.bat export</code>.</p>
+<pre data-lang="bat"><code>cd /d C:\Deploy\windows-service-scripts-for-keycloak-&lt;version&gt;
+scripts\windows\undeploy-keycloak-service.bat
+rmdir /s &quot;C:\Program Files\Keycloak\keycloak-26.8.2&quot;</code></pre>
+<p>Then run the deployer with your files. With PEM files:</p>
+<pre data-lang="bat"><code>scripts\windows\deploy-keycloak-service.bat ^
   /conf C:\Deploy\keycloak.conf ^
   /cert C:\Deploy\server.crt.pem /key C:\Deploy\server.key.pem ^
   /https-port 443 /firewall ^
   /heap-max 2048 /recovery ^
-  externals\keycloak\keycloak-26.8.2.zip externals\procrun\commons-daemon-1.6.1-bin-windows.zip</code></pre>
+  C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip</code></pre>
 <p>With a keystore, replace the <code>/cert</code> and <code>/key</code> line with <code>/keystore C:\Deploy\server.p12</code>. To trust a company CA, add <code>/truststore C:\Deploy\company-ca.pem</code>. If the database runs on the same server, add <code>/startup delayed</code>, so that Keycloak starts after it.</p>
 <p>What these options do:</p>
-<div class="table"><table><thead><tr><th>Option</th><th>Effect</th></tr></thead><tbody><tr><td><code>/conf</code></td><td>Installs your <code>keycloak.conf</code></td></tr><tr><td><code>/cert</code>, <code>/key</code></td><td>Install the HTTPS certificate and its key</td></tr><tr><td><code>/https-port 443</code></td><td>Serves HTTPS on port 443 instead of 8443</td></tr><tr><td><code>/firewall</code></td><td>Opens that port in Windows Firewall, for Keycloak only</td></tr><tr><td><code>/heap-max 2048</code></td><td>Gives Java up to 2 GB of memory, instead of 512 MB</td></tr><tr><td><code>/recovery</code></td><td>Makes Windows restart the service if it fails</td></tr></tbody></table></div>
-<p>The deployer checks every file and option before it changes anything. A wrong value stops it with an <code>ERROR:</code> line, and nothing is installed: fix the value and run it again. Then it:</p>
-<ol><li>unzips Keycloak into <code>C:\Program Files\Keycloak\keycloak-26.8.2</code>;</li><li>sets the permissions;</li><li>installs the configuration and the certificate;</li><li>builds Keycloak;</li><li>installs the service;</li><li>opens the firewall port;</li><li>starts the service.</li></ol>
-<p>It takes a minute or two, and ends with:</p>
-<pre><code>Service Keycloak installed: Keycloak 26.8.2 in C:\Program Files\Keycloak\keycloak-26.8.2
-It starts automatically with Windows.
-Keycloak is running. If it has no administrator yet, stop the service, then create one:</code></pre>
-<p>If it ends with <code>ERROR: Keycloak stopped while starting</code>, the service is installed, but Keycloak refused its configuration: see <a href="#if-something-goes-wrong">If something goes wrong</a>.</p>
-<h2 id="step-6-create-the-first-administrator"><a class="anchor" href="#step-6-create-the-first-administrator">Step 6: create the first administrator</a></h2>
-<p>A new Keycloak has no administrator. Create one, from the same administrator prompt:</p>
-<pre data-lang="bat"><code>sc stop Keycloak
-&quot;C:\Program Files\Keycloak\keycloak-26.8.2\bin\kc.bat&quot; bootstrap-admin user --optimized
-sc start Keycloak</code></pre>
-<p><code>bootstrap-admin</code> asks for a user name and a password. It creates a temporary administrator: log in with it, then create your permanent administrators in the admin console, and delete the temporary one.</p>
-<h2 id="step-7-check-that-it-works"><a class="anchor" href="#step-7-check-that-it-works">Step 7: check that it works</a></h2>
-<ul><li><code>sc query Keycloak</code> shows <code>RUNNING</code>.</li><li><a href="https://sso.example.com/admin">https://sso.example.com/admin</a> shows the admin console, and the temporary administrator can log in.</li><li>From another computer, the same address works: the firewall port is open.</li></ul>
-<p>The logs are in <code>C:\Program Files\Keycloak\keycloak-26.8.2\data\log\</code>:</p>
-<ul><li><code>keycloak-stdout.&lt;date&gt;.log</code>: Keycloak's own log;</li><li><code>keycloak-stderr.&lt;date&gt;.log</code>: its errors;</li><li><code>procrun.&lt;date&gt;.log</code>: the service's start and stop.</li></ul>
+<div class="table"><table><thead><tr><th>Option</th><th>Effect</th></tr></thead><tbody><tr><td><code>/conf</code></td><td>Installs your <code>keycloak.conf</code>; with it, there is no trial setup</td></tr><tr><td><code>/cert</code>, <code>/key</code></td><td>Install the HTTPS certificate and its key</td></tr><tr><td><code>/https-port 443</code></td><td>Serves HTTPS on port 443 instead of 8443</td></tr><tr><td><code>/firewall</code></td><td>Opens that port in Windows Firewall, for Keycloak only</td></tr><tr><td><code>/heap-max 2048</code></td><td>Gives Java up to 2 GB of memory, instead of 512 MB</td></tr><tr><td><code>/recovery</code></td><td>Makes Windows restart the service if it fails</td></tr></tbody></table></div>
+<p>The deployer ends as in step 2, without the trial warning. Then create the first administrator, as in step 3, and check:</p>
+<ul><li><a href="https://sso.example.com/admin">https://sso.example.com/admin</a> shows the admin console.</li><li>From another computer, the same address works: the firewall port is open.</li></ul>
+<p>If it ends with <code>ERROR: Keycloak stopped while starting</code>, the service is installed, but Keycloak refused its configuration: see below.</p>
 <h2 id="if-something-goes-wrong"><a class="anchor" href="#if-something-goes-wrong">If something goes wrong</a></h2>
 <p><strong>The deployer stops with <code>ERROR:</code> before installing.</strong> Nothing changed. The message says what to fix:</p>
-<div class="table"><table><thead><tr><th>Message</th><th>Fix</th></tr></thead><tbody><tr><td><code>Run this script from a command prompt opened as Administrator.</code></td><td>Open the prompt with "Run as administrator"</td></tr><tr><td><code>JAVA_HOME is not set</code> or <code>Keycloak needs Java 21 or later</code></td><td>Install a 64-bit Java 21+, then set <code>JAVA_HOME</code> or use <code>/java-home</code></td></tr><tr><td><code>A service named Keycloak already exists</code></td><td>Remove it first: <code>scripts\windows\undeploy-keycloak-service.bat</code></td></tr><tr><td><code>... already exists; remove it or choose another INSTALL_ROOT</code></td><td>An earlier install left its folder: delete it, or add another install folder after the two zips</td></tr><tr><td><code>... does not match the SHA-512 in procrun-release.properties</code></td><td>The procrun zip is damaged or the wrong one: download it again</td></tr><tr><td><code>The keystore password holds a backslash just before a dollar sign</code> or <code>starts or ends with a space</code></td><td>Keycloak cannot read such a password: change it with <code>keytool -storepasswd</code></td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Message</th><th>Fix</th></tr></thead><tbody><tr><td><code>Run this script from a command prompt opened as Administrator.</code></td><td>Open the prompt with "Run as administrator"</td></tr><tr><td><code>No Java found</code> or <code>Keycloak needs Java 21 or later</code></td><td>Install a 64-bit Java 21+, or give its folder with <code>/java-home &quot;C:\Program Files\Java\jdk-21&quot;</code></td></tr><tr><td><code>A service named Keycloak already exists</code></td><td>Remove it first: <code>scripts\windows\undeploy-keycloak-service.bat</code></td></tr><tr><td><code>... already exists; remove it or choose another INSTALL_ROOT</code></td><td>An earlier install left its folder: delete it, or add another install folder after the two zips</td></tr><tr><td><code>... does not match the SHA-512 in procrun-release.properties</code></td><td>The procrun zip is damaged or not version 1.6.1: download it again, from the address in step 1</td></tr><tr><td><code>SHA-1 mismatch for ...</code></td><td>The Keycloak zip is damaged, or its <code>.sha1</code> belongs to another version: download both again</td></tr><tr><td><code>The keystore password holds a backslash just before a dollar sign</code> or <code>starts or ends with a space</code></td><td>Keycloak cannot read such a password: change it with <code>keytool -storepasswd</code></td></tr></tbody></table></div>
 <p><strong>The deployer ends with <code>ERROR: Keycloak stopped while starting</code>.</strong> The service is installed, but Keycloak refused to start. Above the error, the deployer shows the end of Keycloak's logs:</p>
 <ul><li><strong>HTTPS:</strong> <code>Key material not provided to setup HTTPS</code> means no certificate was given.</li><li><strong>Hostname:</strong> a message about the hostname means <code>hostname</code> is missing from <code>keycloak.conf</code>.</li><li><strong>Database:</strong> a connection error means <code>db-url-host</code>, the port, the database name, the user or the password is wrong, or the database server is not reachable.</li><li><strong>Port:</strong> an "address already in use" error means another program has the port, for instance IIS on 443.</li></ul>
 <p>Fix it in <code>C:\Program Files\Keycloak\keycloak-26.8.2\conf\keycloak.conf</code>, opened from an administrator prompt or editor. If you changed <code>db</code> or another build option, rebuild first:</p>
@@ -183,7 +198,7 @@ sc start Keycloak</code></pre>
 <p><strong>Change the configuration.</strong> Edit <code>conf\keycloak.conf</code> as above, then restart the service: <code>sc stop Keycloak</code>, then <code>sc start Keycloak</code>. After changing <code>db</code>, <code>features</code>, <code>health-enabled</code> or another build option, run <code>kc.bat build</code> before starting.</p>
 <p><strong>Update Java.</strong> The service keeps the Java folder it was installed with. If the update installs Java in another folder, open <code>C:\Program Files\Keycloak\keycloak-26.8.2\bin\keycloakw.exe</code>, the service's settings window. Set the new folder in its Java tab, then restart the service.</p>
 <p><strong>Upgrade Keycloak.</strong></p>
-<ol><li>Back up the database.</li><li>Download the new version's zip (step 1).</li><li>Remove the service: <code>scripts\windows\undeploy-keycloak-service.bat</code>. It keeps the old folder.</li><li>Deploy the new zip with the same options (step 5).</li></ol>
+<ol><li>Back up the database.</li><li>Download the new version's zip and <code>.sha1</code> (step 1).</li><li>Remove the service: <code>scripts\windows\undeploy-keycloak-service.bat</code>. It keeps the old folder.</li><li>Deploy the new zip with the same options.</li></ol>
 <p>The new folder sits next to the old one. Keycloak updates the database itself when it first starts. Compare the new version's <code>bin\kc.bat</code> Java options with those in <code>bin\service.bat</code>, as the README explains.</p>
 <p><strong>Remove Keycloak.</strong> Run <code>scripts\windows\undeploy-keycloak-service.bat</code>. It removes the service and its firewall rules, and keeps the Keycloak folder: delete it once you no longer need its configuration and logs.</p>
 <p>Keycloak™ is a trademark of its respective owner, and Windows a trademark of Microsoft Corporation; this project is not affiliated with or endorsed by either. See the README.</p>
