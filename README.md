@@ -10,6 +10,9 @@ Apache Commons Daemon. Both are third-party components, which this project never
 them in `externals/`, and the Windows deployer takes them, with a Java 21+, to install the service. Its options cover the usual production needs: HTTPS certificates or keystores, trusted CAs, client certificates
 (mutual TLS), ports, firewall rules, a reverse proxy, Java memory and Windows service settings.
 
+**To deploy on Windows, follow [docs/HOWTO.md](docs/HOWTO.md)**: a step-by-step guide for one typical production
+setup. This README is the reference: every script, option and limit.
+
 ## The scripts
 
 | Script | Runs on | What it does |
@@ -23,7 +26,7 @@ them in `externals/`, and the Windows deployer takes them, with a Java 21+, to i
 | `scripts/windows/procrun-release.properties` | Windows | The procrun release to use: version, URL, pinned SHA-512 |
 | `scripts/windows/service.bat` | Windows | Installs or removes the service, as Tomcat's `bin\service.bat`; the deployer copies it into Keycloak's `bin\` |
 | `scripts/windows/undeploy-keycloak-service.bat` | Windows | Removes a deployed service and its firewall rules |
-| `scripts/generate-help.py` | anywhere | Builds `docs/help.html` from this README |
+| `scripts/generate-help.py` | anywhere | Builds `docs/help.html` from this README, and `docs/howto.html` from `docs/HOWTO.md` |
 
 ## Getting the two zips
 
@@ -389,7 +392,8 @@ The `.bat` scripts themselves have not been run on Windows yet. On the first Win
 ## The HTML help
 
 `docs/help.html` is this README as a single web page, with a table of contents, for reading on a server without a
-Markdown viewer. Regenerate it after changing the README:
+Markdown viewer; `docs/howto.html` is the step-by-step guide, `docs/HOWTO.md`. Regenerate both after changing either
+Markdown file:
 
 ```sh
 python3 scripts/generate-help.py

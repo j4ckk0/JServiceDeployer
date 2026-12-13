@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Builds docs/help.html, a self-contained help page, from README.md.
+"""Builds self-contained help pages from Markdown: docs/help.html from README.md, and
+docs/howto.html from docs/HOWTO.md, the step-by-step Windows deployment guide.
 
-Usage: python3 scripts/generate-help.py [README] [OUTPUT]
+Usage: python3 scripts/generate-help.py [SOURCE OUTPUT]   (without arguments, builds both pages)
 
 Only Python's standard library is used, and the page loads nothing from the network: its style
 is inline and it uses the system's fonts. The Markdown converter covers what README.md uses:
 headings, paragraphs, bullet and numbered lists (nested by indentation), tables, fenced code
-blocks, inline code, bold, links and bare URLs. Change README.md, then run this script again;
-never edit help.html by hand.
+blocks, inline code, bold, links and bare URLs. Change the Markdown, then run this script
+again; never edit the HTML by hand.
 """
 import html
 import re
@@ -15,8 +16,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-README = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "README.md"
-OUTPUT = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "docs" / "help.html"
+PAGES = [(ROOT / "README.md", ROOT / "docs" / "help.html"),
+         (ROOT / "docs" / "HOWTO.md", ROOT / "docs" / "howto.html")]
 
 # Headings of these levels go into the table of contents.
 TOC_LEVELS = (2, 3)
@@ -283,7 +284,7 @@ def page(title, body, toc, source_name):
 <p>Help, generated from {html.escape(source_name)}</p>
 </header>
 {body}
-<footer>Generated from {html.escape(source_name)} by scripts/generate-help.py: edit the README, not this page.</footer>
+<footer>Generated from {html.escape(source_name)} by scripts/generate-help.py: edit {html.escape(source_name)}, not this page.</footer>
 </main>
 </div>
 </body>
@@ -291,11 +292,17 @@ def page(title, body, toc, source_name):
 """
 
 
+def build(source, output):
+    title, body, toc = convert(source.read_text(encoding="utf-8"))
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(page(title, body, toc, source.name), encoding="utf-8")
+    print(f"{output} written: {len(toc)} sections")
+
+
 def main():
-    title, body, toc = convert(README.read_text(encoding="utf-8"))
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(page(title, body, toc, README.name), encoding="utf-8")
-    print(f"{OUTPUT} written: {len(toc)} sections")
+    pages = [(Path(sys.argv[1]), Path(sys.argv[2]))] if len(sys.argv) > 2 else PAGES
+    for source, output in pages:
+        build(source, output)
 
 
 if __name__ == "__main__":
