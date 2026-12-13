@@ -39,6 +39,8 @@ setup. This README is the reference: every script, option and limit.
 | `scripts/windows/apacheds/README.txt` | Windows | The ApacheDS release's short instructions |
 | `scripts/generate-help.py` | anywhere | Builds `docs/help.html` from this README, and `docs/howto.html` from `docs/HOWTO.md` |
 | `scripts/make-release.sh` | Linux | Builds one release zip per product from a git tag |
+| `.github/workflows/windows-deployers.yml` | GitHub | Builds the release zips from each push, then deploys both products from them on a Windows runner |
+| `tests/windows/test-keycloak.ps1`, `test-apacheds.ps1`, `ci-helpers.ps1` | Windows | The CI's tests: deploy, check, restart and remove each product; not in releases |
 
 Each product has its folder in `scripts/windows/`, and its own release: that folder's deployer, `service.bat` and
 `README.txt`, with `deploy-common.bat`, `procrun-release.properties` and `LICENSE` (see [Releases](#releases)). The scripts directly in
@@ -463,7 +465,10 @@ files the deployer produces:
 - health checks, metrics, features, `proxy-trusted-addresses` and `hostname-admin`: Keycloak starts with them, and
   `/metrics` answers. A real external database was not tested.
 
-The `.bat` scripts themselves have not been run on Windows yet. On the first Windows run, check:
+The `.bat` scripts themselves have not been run on Windows yet. The Windows CI,
+`.github/workflows/windows-deployers.yml`, is meant to run them on each push: the trial setup, and a setup with
+PostgreSQL, `/admin-user`, health, metrics, recovery and a delayed start, each stopped, started and removed. On the
+first Windows run, check:
 - **Shared subroutines:** every step goes through `deploy-common.bat`. A deployment that gets past the Java check
   shows they are reached; a wrong `/heap-max` must stop at once with the usual error.
 - **Stored settings:** `bin\keycloak.exe //PS//Keycloak` prints what procrun stored.
@@ -617,7 +622,9 @@ way the service starts it: absolute paths, another current folder, a space in th
   password binds and `secret` no longer does, also after a restart. A second run exits with code 5, as does a
   wrong port. On Linux, PowerShell cannot encrypt the stored password with DPAPI; that part runs only on Windows.
 
-The `.bat` scripts have not been run on Windows yet. On the first Windows run, check that the deployer gets past
+The `.bat` scripts have not been run on Windows yet. The Windows CI is meant to run them on each push: the default
+instance, and a setup with other ports, no anonymous access, LDAPS, `/admin-password`, firewall rules and recovery,
+each stopped, started and removed. On the first Windows run, check that the deployer gets past
 the Java check, which runs in `deploy-common.bat`, then `bin\apacheds-default.exe
 //PS//apacheds-default`, the instance's `log\` folder, `sc query apacheds-default`, a stop and start, and an
 uninstall.
@@ -641,6 +648,10 @@ The generator uses Python's standard library only, and the page needs no network
 | Keycloak (server distribution) | https://www.keycloak.org/downloads | Apache License 2.0 |
 | Apache Commons Daemon procrun 1.6.1 (`prunsrv.exe`, `prunmgr.exe`) | https://commons.apache.org/proper/commons-daemon/ | Apache License 2.0 |
 | Apache Directory Server (ApacheDS) 2.0.0.AM27, zip distribution | https://directory.apache.org/apacheds/downloads.html | Apache License 2.0 |
+
+The Windows CI also uses, on GitHub's runners only: the GitHub Actions `checkout`, `cache`, `upload-artifact` and
+`download-artifact` (MIT License), and the runner image's Java 21, an OpenJDK build, and PostgreSQL 17 (PostgreSQL
+License). The CI caches the three zips above in the repository's Actions cache.
 
 None is stored in this repository: each is downloaded when needed. The Windows deployer copies procrun's
 `LICENSE.txt` and `NOTICE.txt` next to its executables, as the Apache License asks. See `NOTICE`.
@@ -681,5 +692,7 @@ This project is licensed under the [Apache License 2.0](LICENSE). See `NOTICE` f
 ## Trademarks
 
 Keycloak™ is a trademark of its respective owner. Apache, Apache Commons, Commons Daemon, Apache Directory, ApacheDS and
-Tomcat are trademarks of the Apache Software Foundation. Windows is a trademark of Microsoft Corporation. This project is an independent work,
+Tomcat are trademarks of the Apache Software Foundation. Windows is a trademark of Microsoft Corporation. GitHub is a
+trademark of its respective owner. Postgres and PostgreSQL are trademarks or registered trademarks of the PostgreSQL
+Community Association of Canada. This project is an independent work,
 not affiliated with, endorsed or sponsored by any of them; it names them only to say what it works with.

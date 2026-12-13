@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 j4ckk0
+# Deploys Keycloak and ApacheDS as Windows services on a GitHub-hosted Windows runner, from this
+# project's release zips built from the pushed commit, as users get them. The products and procrun
+# are downloaded from their publishers, and cached between runs; none is stored or published.
+name: Windows deployers
+
+on:
+  push:
+    paths: ['scripts/**', 'tests/windows/**', '.github/workflows/windows-deployers.yml', '.gitattributes']
+  pull_request:
+    paths: ['scripts/**', 'tests/windows/**', '.github/workflows/windows-deployers.yml', '.gitattributes']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-deployers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-zips:
+    name: Release zips
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # make-release.sh builds from a tag only: a local one, never pushed.
+      - name: Build the release zips from this commit
+        run: |
+          git tag v0.0.0-ci
+          bash scripts/make-release.sh 0.0.0-ci
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-zips
+          path: dist/*.zip
+          retention-days: 7
+
+  deploy:
+    name: Deploy ${{ matrix.product }}
+    needs: release-zips
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - product: keycloak
+            version: 26.8.2
+          - product: apacheds
+            version: 2.0.0.AM27
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-zips
+          path: ${{ runner.temp }}\release-zips
+      # The product's zip and procrun's, by version. Restored and saved in steps of their own:
+      # actions/cache saves only after a successful job, which a failing test would prevent.
+      - id: downloads
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}\downloads
+          key: downloads-${{ matrix.product }}-${{ matrix.version }}-${{ hashFiles('scripts/windows/procrun-release.properties') }}
+      - name: Download ${{ matrix.product }} ${{ matrix.version }} and procrun
+        if: steps.downloads.outputs.cache-hit != 'true'
+        shell: cmd
+        run: >-
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows\get-downloads.ps1
+          -Product ${{ matrix.product }} -Version ${{ matrix.version }} -Folder "${{ runner.temp }}\downloads"
+      - if: steps.downloads.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}\downloads
+          key: downloads-${{ matrix.product }}-${{ matrix.version }}-${{ hashFiles('scripts/windows/procrun-release.properties') }}
+      # Windows PowerShell 5.1, which the deployers use too; Bypass, as they run it.
+      - name: Deploy, check, restart and remove
+        shell: cmd
+        run: >-
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows\test-${{ matrix.product }}.ps1
+          -Version ${{ matrix.version }}
+          -ReleaseZip "${{ runner.temp }}\release-zips\windows-service-scripts-${{ matrix.product }}-0.0.0-ci.zip"
+          -Downloads "${{ runner.temp }}\downloads"
+          -Logs "${{ runner.temp }}\logs"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: logs-${{ matrix.product }}
+          path: ${{ runner.temp }}\logs
+          if-no-files-found: ignore
+          retention-days: 14

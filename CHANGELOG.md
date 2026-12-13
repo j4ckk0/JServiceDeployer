@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Windows CI:** `.github/workflows/windows-deployers.yml` builds the release zips from each push, then deploys
+  Keycloak and ApacheDS from them on a GitHub-hosted Windows Server 2025 runner. It checks each service, a stop and
+  start, and its removal, with the trial setup, PostgreSQL and the first administrator for Keycloak, and the default
+  instance, then ports, LDAPS, the new password and firewall rules for ApacheDS. The tests are in `tests/windows/`.
 - **Shared subroutines:** the steps both deployers had their own copy of now live in one file,
   `scripts/windows/deploy-common.bat`: Java and procrun pin checks, checksums, unzip, port and size checks, firewall
   rules, recovery, and the error and rollback path. Each release zip gains this file, which must stay next to the

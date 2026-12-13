@@ -64,9 +64,32 @@ Apache Tomcat bin/service.bat (interface only)
            way Tomcat is. No Tomcat code or text is copied.
 
 
+Used by the continuous integration only
+---------------------------------------
+
+.github/workflows/windows-deployers.yml runs on GitHub-hosted runners. Nothing below is stored in this
+repository or included in its releases. The CI downloads Keycloak, ApacheDS and procrun from their
+publishers, as above, and keeps them in the workflow's GitHub Actions cache, which only this
+repository's workflows read.
+
+GitHub Actions: actions/checkout, actions/cache, actions/upload-artifact, actions/download-artifact
+  Source:  https://github.com/actions
+  License: MIT License
+  Use:     referenced by the workflow, run by GitHub.
+
+Java 21 and PostgreSQL 17, installed on GitHub's Windows Server 2025 runner image
+  Source:  https://github.com/actions/runner-images (images/windows/Windows2025-Readme.md, which
+           does not name the Java vendor)
+  License: Java: that of the image's JDK, an OpenJDK build; PostgreSQL: the PostgreSQL License
+           (https://www.postgresql.org/about/licence/)
+  Use:     the CI runs the deployed services with that Java, and Keycloak's test with that PostgreSQL.
+
+
 Trademarks
 ----------
 
 Keycloak(TM) is a trademark of its respective owner. Apache, Apache Commons, Commons Daemon, Apache Directory,
-ApacheDS and Tomcat are trademarks of The Apache Software Foundation. Windows is a trademark of Microsoft Corporation. This project
+ApacheDS and Tomcat are trademarks of The Apache Software Foundation. Windows is a trademark of Microsoft Corporation.
+GitHub is a trademark of its respective owner. Postgres and PostgreSQL are trademarks or registered trademarks of the
+PostgreSQL Community Association of Canada. This project
 is an independent work, not affiliated with, endorsed or sponsored by any of them.
