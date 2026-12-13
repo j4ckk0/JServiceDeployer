@@ -1,15 +1,17 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem Deploys Keycloak from its zip as a Windows service run by Apache Commons Daemon procrun:
-rem unzips it, secures and configures it, then copies procrun and service.bat into its bin\
-rem folder and runs 'bin\service.bat install', which then manages the service as Tomcat's does.
+rem Deploys Keycloak as a Windows service run by Apache Commons Daemon procrun, from the two zips
+rem given: Keycloak's and procrun's, downloaded beforehand (download-keycloak and download-procrun
+rem put them in externals\). Downloads nothing. Unzips, secures and configures Keycloak, then
+rem copies procrun and service.bat into its bin\ folder and runs 'bin\service.bat install', which
+rem then manages the service as Tomcat's does.
 rem
-rem Usage, as Administrator: deploy-keycloak-service.bat [OPTIONS] KEYCLOAK_ZIP [INSTALL_ROOT]
-rem                          [SERVICE_NAME]
+rem Usage, as Administrator: deploy-keycloak-service.bat [OPTIONS] KEYCLOAK_ZIP PROCRUN_ZIP
+rem                          [INSTALL_ROOT] [SERVICE_NAME]
 rem Options: run with /?, or see README.md (docs\help.html).
-rem Needs service.bat and download-procrun.bat next to this script, 64-bit Windows 10 1803 / Server 2019 or later, and a
-rem 64-bit Java 21+. Exit codes: 0 done; 1 not installed; 3 installed, but Keycloak stopped while
-rem starting.
+rem Needs service.bat and procrun-release.properties next to this script, 64-bit Windows 10 1803 /
+rem Server 2019 or later, and a 64-bit Java 21+.
+rem Exit codes: 0 done; 1 not installed; 3 installed, but Keycloak stopped while starting.
 rem ---------------------------------------------------------------------------
 setlocal EnableExtensions DisableDelayedExpansion
 
@@ -34,6 +36,7 @@ set "CREATED_HOME="
 rem --- Arguments --------------------------------------------------------------
 set "START_SERVICE=1"
 set "KC_ZIP="
+set "PROCRUN_ZIP_PATH="
 set "KC_CONF="
 set "KC_CERT="
 set "KC_KEY="
@@ -98,16 +101,19 @@ if /i "%ARG%"=="/firewall-management" set "FIREWALL_MGMT=1" & shift & goto :pars
 if /i "%ARG%"=="/firewall-http" set "FIREWALL_HTTP=1" & shift & goto :parse_args
 if "%ARG:~0,1%"=="/" call :fail "Unknown option %ARG%; run %SCRIPT_NAME% alone for help." & exit /b 1
 if not defined KC_ZIP set "KC_ZIP=%~f1" & shift & goto :parse_args
+if not defined PROCRUN_ZIP_PATH set "PROCRUN_ZIP_PATH=%~f1" & shift & goto :parse_args
 if not defined INSTALL_ROOT set "INSTALL_ROOT=%~f1" & shift & goto :parse_args
 if not defined SERVICE_NAME set "SERVICE_NAME=%~1" & shift & goto :parse_args
 call :fail "Too many arguments; run %SCRIPT_NAME% alone for help." & exit /b 1
 :args_parsed
 if not defined KC_ZIP goto :usage
+if not defined PROCRUN_ZIP_PATH goto :usage
 if not defined INSTALL_ROOT set "INSTALL_ROOT=%ProgramFiles%\Keycloak"
 if not defined SERVICE_NAME set "SERVICE_NAME=Keycloak"
 call :check_service_name || exit /b 1
 
 if not exist "%KC_ZIP%" call :fail "Keycloak zip not found: %KC_ZIP%" & exit /b 1
+if not exist "%PROCRUN_ZIP_PATH%" call :fail "Procrun zip not found: %PROCRUN_ZIP_PATH%" & exit /b 1
 if not defined KC_CONF goto :conf_checked
 if not exist "%KC_CONF%" call :fail "Configuration file not found: %KC_CONF%" & exit /b 1
 if exist "%KC_CONF%\" call :fail "/conf needs a file, not a folder: %KC_CONF%" & exit /b 1
@@ -236,8 +242,7 @@ call :fail "/startup takes auto, delayed or manual, not %STARTUP%." & exit /b 1
 rem --- Prerequisites ----------------------------------------------------------
 set "SERVICE_BAT=%SCRIPT_DIR%service.bat"
 if not exist "%SERVICE_BAT%" call :fail "service.bat is missing: keep it next to %SCRIPT_NAME%." & exit /b 1
-set "DOWNLOAD_PROCRUN=%SCRIPT_DIR%download-procrun.bat"
-if not exist "%DOWNLOAD_PROCRUN%" call :fail "download-procrun.bat is missing: keep it next to %SCRIPT_NAME%." & exit /b 1
+call :read_procrun_release || exit /b 1
 rem fltmc needs an elevated prompt, and unlike 'net session' works without the Server service.
 fltmc >nul 2>&1
 if errorlevel 1 call :fail "Run this script from a command prompt opened as Administrator." & exit /b 1
@@ -260,12 +265,9 @@ set "WORK_DIR=%TEMP%\keycloak-service-install-%RANDOM%%RANDOM%"
 mkdir "%WORK_DIR%" || (call :fail "Cannot create %WORK_DIR%" & exit /b 1)
 if defined KC_KEYSTORE call :keystore_password || exit /b 1
 
-rem download-procrun.bat checks a copy next to this script, else downloads one into the work
-rem folder, and sets PROCRUN_ZIP_PATH.
-set "PROCRUN_ZIP_PATH="
-call "%DOWNLOAD_PROCRUN%" "%WORK_DIR%"
-if errorlevel 1 call :fail "Procrun is needed. On an offline server, run download-procrun.bat elsewhere and copy the zip next to this script." & exit /b 1
-if not defined PROCRUN_ZIP_PATH call :fail "download-procrun.bat did not give the procrun zip's path." & exit /b 1
+call :hash_file "%PROCRUN_ZIP_PATH%" SHA512
+if /i not "%FILE_HASH%"=="%PROCRUN_SHA512%" call :fail "%PROCRUN_ZIP_PATH% does not match the SHA-512 in procrun-release.properties: it is not the procrun %PROCRUN_VERSION% release." & exit /b 1
+echo Procrun %PROCRUN_VERSION%: SHA-512 verified.
 
 call :unzip "%PROCRUN_ZIP_PATH%" "%WORK_DIR%\procrun" || (call :fail "Cannot unzip %PROCRUN_ZIP_PATH%" & exit /b 1)
 set "PROCRUN_SRV=%WORK_DIR%\procrun\%PROCRUN_ARCH%\prunsrv.exe"
@@ -514,7 +516,7 @@ echo       [/management-client-auth MODE] [/management-port PORT] [/https-port P
 echo       [/firewall] [/firewall-management] [/firewall-http] [/hostname NAME]
 echo       [/http-enabled] [/http-port PORT] [/proxy-headers MODE] [/java-home DIR]
 echo       [/heap-min MB] [/heap-max MB] [/startup MODE] [/recovery] [/nostart]
-echo       KEYCLOAK_ZIP [INSTALL_ROOT] [SERVICE_NAME]
+echo       KEYCLOAK_ZIP PROCRUN_ZIP [INSTALL_ROOT] [SERVICE_NAME]
 echo.
 echo   /conf FILE    keycloak.conf to install in place of the zip's, before 'kc.bat build'
 echo   /cert FILE    HTTPS certificate, or certificate chain, in PEM format
@@ -543,6 +545,8 @@ echo   /startup MODE  auto (default), delayed or manual
 echo   /recovery     Windows restarts the service when it fails
 echo   /nostart      install the service without starting it (it is started by default)
 echo   KEYCLOAK_ZIP  keycloak-^<version^>.zip from https://www.keycloak.org/downloads
+echo   PROCRUN_ZIP   commons-daemon-^<version^>-bin-windows.zip, from Apache Commons Daemon
+echo                 (download-keycloak and download-procrun put both zips in externals\)
 echo   INSTALL_ROOT  folder that receives keycloak-^<version^> (default: %ProgramFiles%\Keycloak)
 echo   SERVICE_NAME  service name, without spaces (default: Keycloak)
 echo.
@@ -625,6 +629,20 @@ rem dashes and underscores only, and not the name of a bin\ script that the .exe
 set SERVICE_NAME | findstr /r /x /c:"SERVICE_NAME=[A-Za-z0-9_.-][A-Za-z0-9_.-]*" >nul
 if errorlevel 1 call :fail "The service name may hold letters, digits, dots, dashes and underscores only." & exit /b 1
 for %%n in (kc kcadm kcreg service) do if /i "%SERVICE_NAME%"=="%%n" call :fail "The service name %SERVICE_NAME% would shadow bin\%%n.bat: choose another." & exit /b 1
+exit /b 0
+
+rem Reads PROCRUN_VERSION and PROCRUN_SHA512 from procrun-release.properties, which the download
+rem scripts read too, so that the pinned release is written once.
+:read_procrun_release
+set "PROCRUN_RELEASE=%SCRIPT_DIR%procrun-release.properties"
+if not exist "%PROCRUN_RELEASE%" call :fail "procrun-release.properties is missing: keep it next to %SCRIPT_NAME%." & exit /b 1
+set "PROCRUN_VERSION="
+set "PROCRUN_SHA512="
+for /f "usebackq eol=# tokens=1,* delims==" %%a in ("%PROCRUN_RELEASE%") do (
+    if "%%a"=="PROCRUN_VERSION" set "PROCRUN_VERSION=%%b"
+    if "%%a"=="PROCRUN_SHA512" set "PROCRUN_SHA512=%%b"
+)
+if not defined PROCRUN_SHA512 call :fail "No PROCRUN_SHA512 in %PROCRUN_RELEASE%" & exit /b 1
 exit /b 0
 
 rem Returns 0 if %1 is a port number from 1 to 65535, else 1, silently. Digits only, no leading

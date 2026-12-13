@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Downloads the Keycloak server distribution into externals/keycloak, checks its SHA-1,
-# and unzips it next to the zip, which is kept.
+# Downloads the Keycloak server distribution into externals/keycloak, checks its SHA-1, and unzips
+# it next to the zip, which is kept, with its .sha1 file: the Windows deployer checks it again.
 #
 # Usage: scripts/download-keycloak.sh [VERSION]
 #   VERSION  e.g. 26.8.2; defaults to the latest one linked from https://www.keycloak.org/downloads
@@ -35,7 +35,8 @@ zip_url="${RELEASES_URL}/${version}/${zip_name}"
 
 mkdir -p "$target_dir"
 
-expected_sha1="$(curl -fsSL "${zip_url}.sha1" | grep -oE '^[0-9a-f]{40}')"
+curl -fsSL -o "${zip_path}.sha1" "${zip_url}.sha1"
+expected_sha1="$(grep -oE '^[0-9a-f]{40}' "${zip_path}.sha1")"
 
 zip_is_valid() {
     [[ -f "$zip_path" ]] && echo "${expected_sha1}  ${zip_path}" | sha1sum --check --status
