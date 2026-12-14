@@ -465,18 +465,25 @@ files the deployer produces:
 - health checks, metrics, features, `proxy-trusted-addresses` and `hostname-admin`: Keycloak starts with them, and
   `/metrics` answers. A real external database was not tested.
 
-The `.bat` scripts themselves have not been run on Windows yet. The Windows CI,
-`.github/workflows/windows-deployers.yml`, is meant to run them on each push: the trial setup, and a setup with
-PostgreSQL, `/admin-user`, health, metrics, recovery and a delayed start, each stopped, started and removed. On the
-first Windows run, check:
-- **Shared subroutines:** every step goes through `deploy-common.bat`. A deployment that gets past the Java check
-  shows they are reached; a wrong `/heap-max` must stop at once with the usual error.
-- **Stored settings:** `bin\keycloak.exe //PS//Keycloak` prints what procrun stored.
-- **Logs:** `data\log\`.
-- **Running:** `sc query Keycloak`.
-- **Clean stop:** a stop and start, with "Keycloak stopped" in the stdout log.
-- **Firewall:** `netsh advfirewall firewall show rule name="Keycloak Keycloak HTTPS"`.
-- **Uninstall:** an uninstall.
+On Windows, the CI (`.github/workflows/windows-deployers.yml`) runs the `.bat` scripts on each push, on GitHub's
+Windows Server 2025 runner, in English, with Windows PowerShell 5.1 and Java 21, from the release zip as built from
+that commit:
+- **Before installing:** the usage text; a wrong `/heap-max` stops at once, from the release layout and from the
+  repository's, in `deploy-common.bat`; a release without `deploy-common.bat` says so.
+- **Trial setup**, as `README.txt` shows it: both zips' checksums are verified, the service runs and the master
+  realm answers; a stop is clean, as the stdout log shows, the service starts again, and `service.bat remove`
+  removes it.
+- **A setup with options**, in a folder with a space and under another service name: PostgreSQL 17 through `/db`,
+  `/db-host`, `/db-name` and `/db-username`, with an awkward password from `KC_DB_PASSWORD`; `/admin-user`, with
+  its password from `KC_BOOTSTRAP_ADMIN_PASSWORD`, then a token for it; `/health-enabled` and `/metrics-enabled` on
+  port 9000; Keycloak's tables in PostgreSQL; `/recovery` and `/startup delayed`, as `sc` shows them; a stop and
+  start, then readiness and a token again; removal.
+
+Not run on Windows yet: HTTPS (`/cert` and `/key`, `/keystore`, trusted and client certificates), `/conf`, the
+reverse proxy options, the firewall rules, `/features`, `/hostname-admin`, `/provider`, other databases, the
+password prompts, and a translated Windows. To check one by hand: `bin\keycloak.exe //PS//Keycloak` prints what
+procrun stored, `data\log\` holds the logs, and `netsh advfirewall firewall show rule name="Keycloak Keycloak
+HTTPS"` shows the firewall rule.
 
 ## Installing ApacheDS as a Windows service
 
@@ -622,12 +629,21 @@ way the service starts it: absolute paths, another current folder, a space in th
   password binds and `secret` no longer does, also after a restart. A second run exits with code 5, as does a
   wrong port. On Linux, PowerShell cannot encrypt the stored password with DPAPI; that part runs only on Windows.
 
-The `.bat` scripts have not been run on Windows yet. The Windows CI is meant to run them on each push: the default
-instance, and a setup with other ports, no anonymous access, LDAPS, `/admin-password`, firewall rules and recovery,
-each stopped, started and removed. On the first Windows run, check that the deployer gets past
-the Java check, which runs in `deploy-common.bat`, then `bin\apacheds-default.exe
-//PS//apacheds-default`, the instance's `log\` folder, `sc query apacheds-default`, a stop and start, and an
-uninstall.
+On Windows, the CI runs the `.bat` scripts on each push, as for Keycloak:
+- **Before installing:** the usage text; a wrong `/ldap-port` or `/heap-max` stops at once, in `deploy-common.bat`,
+  from the release layout and from the repository's; `/firewall` without `/admin-password` is refused.
+- **Default instance**, as `README.txt` shows it: the zip's SHA-512 is verified, the service runs and the
+  administrator binds with `secret`; after a stop and start it binds again; removal.
+- **A setup with options**, in a folder with a space and under another service name: `/ldap-port`,
+  `/ldaps-port`, `/no-anonymous`, `/keystore` with a PKCS12 file and its password from
+  `APACHEDS_KEYSTORE_PASSWORD`, `/admin-password` with an awkward password from `APACHEDS_ADMIN_PASSWORD`,
+  `/firewall`, `/firewall-ldaps` and `/recovery`. The new password binds and `secret` no longer does, anonymous
+  searches are refused, LDAPS serves the keystore's certificate, nothing listens on the default port, and both
+  firewall rules exist; the same after a stop and start; removal.
+
+Not run on Windows yet: `/config`, `/bind-address`, the password prompts, a non-ASCII password, and a translated
+Windows. To check one by hand: `bin\apacheds-default.exe //PS//apacheds-default` prints what procrun stored, and
+the instance's `log\` folder holds the logs.
 
 ## The HTML help
 

@@ -6,11 +6,12 @@
   Keycloak and ApacheDS from them on a GitHub-hosted Windows Server 2025 runner. It checks each service, a stop and
   start, and its removal, with the trial setup, PostgreSQL and the first administrator for Keycloak, and the default
   instance, then ports, LDAPS, the new password and firewall rules for ApacheDS. The tests are in `tests/windows/`.
+  Its first green run is the first time the `.bat` scripts ran on Windows; the README lists what it does not cover.
 - **Shared subroutines:** the steps both deployers had their own copy of now live in one file,
   `scripts/windows/deploy-common.bat`: Java and procrun pin checks, checksums, unzip, port and size checks, firewall
   rules, recovery, and the error and rollback path. Each release zip gains this file, which must stay next to the
   deployer. The deployers are meant to behave as before, apart from ApacheDS's Java version error, which now names
-  ApacheDS; like every .bat here, this has not been run on Windows yet.
+  ApacheDS. The Windows CI runs them.
 
 ## 1.2.0 (2026-12-13)
 
