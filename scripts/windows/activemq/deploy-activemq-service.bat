@@ -303,10 +303,12 @@ rem the JVM is up, while the broker takes a few seconds more and may still fail 
 rem service. The broker logs "Apache ActiveMQ <version> (<broker>, <id>) started" once its
 rem connectors listen; this run's install has an empty log. Returns 0 once that line is there, 1 if
 rem the service did not start or stopped, 3 if it still runs without it after START_TIMEOUT seconds.
+rem procrun's //ES// result is not final: it gives up when the JVM takes over about 3 seconds to
+rem load, which a slow or busy server can, while the service goes on starting.
 :start_service
 echo Starting service %SERVICE_NAME%...
 "%PRUNSRV%" //ES//%SERVICE_NAME%
-if errorlevel 1 exit /b 1
+if errorlevel 1 echo The service is still starting; waiting for the broker.
 set /a "WAIT_LEFT=START_TIMEOUT"
 :start_service_wait
 rem ping waits about 2 seconds; 'timeout' fails when the script's input is redirected.

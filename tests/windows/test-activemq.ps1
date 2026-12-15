@@ -134,12 +134,14 @@ Invoke-Scenario 'default broker, as README.txt shows it, with persistent message
     Assert-Output $result 'NOT FOR PRODUCTION' 'the default deployment'
     Assert-ServiceRunning 'activemq-broker'
     if (-not (Test-Port '127.0.0.1' 61616)) { Fail 'Nothing listens on the OpenWire port, 61616' }
-    # The deployer returns once the broker has started; the console starts a second or two later.
-    Wait-Until { Test-Port '127.0.0.1' 8161 } 60 'the web console on port 8161'
+    # The deployer returns once the broker has started; the console starts later, and answers 503
+    # while its web applications start.
+    Wait-Until { (Get-HttpStatus "$Console/admin/") -ne 503 -and (Test-Port '127.0.0.1' 8161) } 90 'the web console'
     $status = Get-HttpStatus "$Console/admin/"
     if ($status -ne 401) { Fail "The web console answers $status without credentials, not 401" }
     $status = Get-HttpStatus "$Console/admin/" 'admin' 'admin'
     if ($status -ne 200) { Fail "The web console answers $status to admin/admin, not 200" }
+    Wait-Until { Read-Jolokia 'org.apache.activemq:type=Broker,brokerName=localhost' 'BrokerVersion' } 60 'Jolokia'
     $brokerVersion = Read-Jolokia 'org.apache.activemq:type=Broker,brokerName=localhost' 'BrokerVersion'
     if ($brokerVersion -ne $ActiveMqVersion) { Fail "The broker is version $brokerVersion, not $ActiveMqVersion" }
     # Refused only if Jolokia read its access file, through the file: URL the service gives it.
@@ -182,7 +184,7 @@ Invoke-Scenario "Java $optionsJavaMajor, a smaller heap, delayed start, recovery
     Assert-Output $result 'ActiveMQ is running' 'the deployment with options'
     if ($result.Output -match 'WARNING: ActiveMQ supports Java') { Fail "Java $optionsJavaMajor was reported as unsupported" }
     Assert-ServiceRunning 'ActiveMQCI'
-    Wait-Until { Test-Port '127.0.0.1' 8161 } 60 'the web console on port 8161'
+    Wait-Until { Read-Jolokia 'java.lang:type=Runtime' 'SpecVersion' } 90 'Jolokia'
     $javaVersion = [string](Read-Jolokia 'java.lang:type=Runtime' 'SpecVersion')
     if ($javaVersion -ne $optionsJavaMajor) { Fail "The broker runs on Java $javaVersion, not $optionsJavaMajor" }
     # Jolokia's policy forbids reading the heap; Main start prints the JVM arguments, procrun's -Xms and -Xmx.
