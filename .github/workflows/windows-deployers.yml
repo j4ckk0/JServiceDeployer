@@ -50,6 +50,8 @@ jobs:
             version: 26.8.2
           - product: apacheds
             version: 2.0.0.AM27
+          - product: activemq
+            version: 6.4.0
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8

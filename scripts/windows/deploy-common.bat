@@ -5,7 +5,7 @@
 @rem   call "%DEPLOY_LIB%" :name [arguments]
 @rem in its own environment: no setlocal here, so that what a subroutine sets reaches the deployer.
 @rem The deployer sets, before calling: SCRIPT_NAME, PRODUCT_NAME (as in messages), MIN_JAVA_VERSION,
-@rem JAVA_ARCH, RESERVED_SERVICE_NAMES (bin\ scripts a service .exe would shadow), SERVICE_NAME,
+@rem MAX_JAVA_VERSION (optional), JAVA_ARCH, RESERVED_SERVICE_NAMES (bin\ scripts a service .exe would shadow), SERVICE_NAME,
 @rem PRUNSRV, WORK_DIR, EXTRACT_DIR, and CREATED_HOME: the product folder this run created, which
 @rem :fail removes while no service uses it yet, empty otherwise.
 @rem ---------------------------------------------------------------------------
@@ -56,6 +56,14 @@ if errorlevel 1 call :fail "The service name may hold letters, digits, dots, das
 for %%n in (%RESERVED_SERVICE_NAMES%) do if /i "%SERVICE_NAME%"=="%%n" call :fail "The service name %SERVICE_NAME% would shadow bin\%%n.bat: choose another." & exit /b 1
 exit /b 0
 
+rem Fails if path %1 holds ; or #, on which procrun splits StartParams, StopParams and JvmOptions.
+:check_path
+set "PATH_TO_CHECK=%~1"
+set "PATH_CHECKED=%PATH_TO_CHECK:;=%"
+set "PATH_CHECKED=%PATH_CHECKED:#=%"
+if not "%PATH_CHECKED%"=="%PATH_TO_CHECK%" call :fail "%~1 holds a ; or a #, which procrun cannot pass on: choose another INSTALL_ROOT." & exit /b 1
+exit /b 0
+
 rem Checks that JAVA_HOME holds a Java the service can load: version and architecture
 rem from its 'release' file, and the server jvm.dll that procrun loads. Without JAVA_HOME, takes the
 rem Java that 'java' on PATH runs: java.home in its settings, which are not translated.
@@ -79,6 +87,10 @@ for /f "tokens=1,* delims==" %%k in ('findstr /b /c:"JAVA_VERSION=" /c:"OS_ARCH=
 for /f "tokens=1 delims=." %%m in ("%JAVA_VERSION%") do set "JAVA_MAJOR=%%m"
 if not defined JAVA_MAJOR call :fail "Cannot read the Java version from %JAVA_HOME%\release" & exit /b 1
 if %JAVA_MAJOR% LSS %MIN_JAVA_VERSION% call :fail "Java %JAVA_VERSION% found in %JAVA_HOME%; %PRODUCT_NAME% needs Java %MIN_JAVA_VERSION% or later." & exit /b 1
+rem A newer Java than the product supports is reported, not refused: it often works.
+if not defined MAX_JAVA_VERSION goto :java_version_checked
+if %JAVA_MAJOR% GTR %MAX_JAVA_VERSION% echo WARNING: %PRODUCT_NAME% supports Java %MIN_JAVA_VERSION% to %MAX_JAVA_VERSION%; Java %JAVA_VERSION% is newer, and untested with it. 1>&2
+:java_version_checked
 rem Vendors spell the architecture either way; skip the check if the release file omits it.
 if /i "%JAVA_OS_ARCH%"=="amd64" set "JAVA_OS_ARCH=x86_64"
 if /i "%JAVA_OS_ARCH%"=="arm64" set "JAVA_OS_ARCH=aarch64"
@@ -93,6 +105,33 @@ rem certutil prints a localized title, then the hash, then a localized status li
 set "FILE_HASH="
 for /f "skip=1 delims=" %%h in ('certutil -hashfile "%~1" %2') do if not defined FILE_HASH set "FILE_HASH=%%h"
 if defined FILE_HASH set "FILE_HASH=%FILE_HASH: =%"
+exit /b 0
+
+rem Checks zip %1 against the .sha512 file next to it, if there is one: sha512sum's "HASH  NAME",
+rem or gpg's "NAME: 8320A89E 5ED2DF16 ...", in uppercase groups over several lines, as some Apache
+rem projects write it.
+:check_zip_sha512
+if not exist "%~1.sha512" echo No %~1.sha512 file next to the zip: its checksum is not checked.
+if not exist "%~1.sha512" exit /b 0
+set "EXPECTED_SHA512="
+set "SHA512_FIRST="
+for /f "usebackq tokens=1" %%h in ("%~1.sha512") do if not defined SHA512_FIRST set "SHA512_FIRST=%%h"
+set "SHA512_FORMAT=gpg"
+if defined SHA512_FIRST if not "%SHA512_FIRST:~127,1%"=="" if "%SHA512_FIRST:~128,1%"=="" set "SHA512_FORMAT=sha512sum"
+if "%SHA512_FORMAT%"=="sha512sum" set "EXPECTED_SHA512=%SHA512_FIRST%"
+if "%SHA512_FORMAT%"=="gpg" for /f "usebackq delims=" %%l in ("%~1.sha512") do call :append_hash_line "%%l"
+if defined EXPECTED_SHA512 set "EXPECTED_SHA512=%EXPECTED_SHA512: =%"
+call :hash_file "%~1" SHA512
+if /i not "%FILE_HASH%"=="%EXPECTED_SHA512%" call :fail "%~1 does not match %~1.sha512: download it again." & exit /b 1
+echo %PRODUCT_NAME% zip: SHA-512 verified.
+exit /b 0
+
+rem Appends line %1 of a gpg-style checksum file to EXPECTED_SHA512, without the "NAME:" that
+rem starts the first line.
+:append_hash_line
+set "HASH_LINE=%~1"
+set "HASH_LINE=%HASH_LINE:*:=%"
+set "EXPECTED_SHA512=%EXPECTED_SHA512%%HASH_LINE%"
 exit /b 0
 
 rem Unzips %1 into folder %2, with tar.exe when Windows has it, PowerShell otherwise.

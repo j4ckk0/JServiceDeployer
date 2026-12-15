@@ -109,7 +109,7 @@ if not defined INSTALL_ROOT set "INSTALL_ROOT=%ProgramFiles%\ApacheDS"
 if "%INSTALL_ROOT:~-1%"=="\" set "INSTALL_ROOT=%INSTALL_ROOT:~0,-1%"
 if not defined SERVICE_NAME set "SERVICE_NAME=%DEFAULT_SERVICE_NAME%"
 call "%DEPLOY_LIB%" :check_service_name || exit /b 1
-call :check_path "%INSTALL_ROOT%" || exit /b 1
+call "%DEPLOY_LIB%" :check_path "%INSTALL_ROOT%" || exit /b 1
 
 if not exist "%ADS_ZIP%" call :fail "ApacheDS zip not found: %ADS_ZIP%" & exit /b 1
 if not exist "%PROCRUN_ZIP_PATH%" call :fail "Procrun zip not found: %PROCRUN_ZIP_PATH%" & exit /b 1
@@ -207,7 +207,7 @@ if "%PROCRUN_ARCH%"=="arm64" set "PROCRUN_MGR=%WORK_DIR%\procrun\arm64\prunmgr.e
 if not exist "%PROCRUN_SRV%" call :fail "%PROCRUN_ZIP_PATH% has no %PROCRUN_ARCH%\prunsrv.exe" & exit /b 1
 
 rem --- ApacheDS files ---------------------------------------------------------
-call :check_ads_zip_hash || exit /b 1
+call "%DEPLOY_LIB%" :check_zip_sha512 "%ADS_ZIP%" || exit /b 1
 
 if not exist "%INSTALL_ROOT%" mkdir "%INSTALL_ROOT%" || (call :fail "Cannot create %INSTALL_ROOT%" & exit /b 1)
 rem Unzip next to the final folder, so that moving it into place is a rename.
@@ -463,33 +463,6 @@ if /i not "%SERVICE_NAME%"=="%DEFAULT_SERVICE_NAME%" set "RENAME_ARG=--rename"
 call "%ADS_HOME%\bin\service.bat" install %SERVICE_NAME% %RENAME_ARG%
 exit /b %errorlevel%
 
-rem Checks the ApacheDS zip against the .sha512 file next to it, if there is one. Apache writes
-rem it as gpg prints it, "NAME: 8320A89E 5ED2DF16 ...", in uppercase groups over several lines;
-rem sha512sum's "hash  NAME" is read too.
-:check_ads_zip_hash
-if not exist "%ADS_ZIP%.sha512" echo No %ADS_ZIP%.sha512 file next to the zip: its checksum is not checked.
-if not exist "%ADS_ZIP%.sha512" exit /b 0
-set "EXPECTED_SHA512="
-set "SHA512_FIRST="
-for /f "usebackq tokens=1" %%h in ("%ADS_ZIP%.sha512") do if not defined SHA512_FIRST set "SHA512_FIRST=%%h"
-set "SHA512_FORMAT=gpg"
-if defined SHA512_FIRST if not "%SHA512_FIRST:~127,1%"=="" if "%SHA512_FIRST:~128,1%"=="" set "SHA512_FORMAT=sha512sum"
-if "%SHA512_FORMAT%"=="sha512sum" set "EXPECTED_SHA512=%SHA512_FIRST%"
-if "%SHA512_FORMAT%"=="gpg" for /f "usebackq delims=" %%l in ("%ADS_ZIP%.sha512") do call :append_hash_line "%%l"
-if defined EXPECTED_SHA512 set "EXPECTED_SHA512=%EXPECTED_SHA512: =%"
-call "%DEPLOY_LIB%" :hash_file "%ADS_ZIP%" SHA512
-if /i not "%FILE_HASH%"=="%EXPECTED_SHA512%" call :fail "%ADS_ZIP% does not match %ADS_ZIP%.sha512: download it again." & exit /b 1
-echo ApacheDS zip: SHA-512 verified.
-exit /b 0
-
-rem Appends line %1 of a gpg-style checksum file to EXPECTED_SHA512, without the "NAME:" that
-rem starts the first line.
-:append_hash_line
-set "HASH_LINE=%~1"
-set "HASH_LINE=%HASH_LINE:*:=%"
-set "EXPECTED_SHA512=%EXPECTED_SHA512%%HASH_LINE%"
-exit /b 0
-
 rem Sets attribute %2 of entry %1 of CONFIG_LDIF to the LDIF line %3; with %4, adds it if the
 rem entry has none. PowerShell edits the file: the entry must be there once, the attribute at most
 rem once, as attributes repeat across entries.
@@ -574,14 +547,6 @@ if "%ADMIN_CHECK%"=="6" echo ERROR: ApacheDS refused the new administrator passw
 if "%ADMIN_CHECK%"=="7" echo ERROR: the new administrator password does not bind. 1>&2
 if "%ADMIN_CHECK%"=="8" echo ERROR: secret still binds as uid=admin,ou=system. 1>&2
 exit /b 1
-
-rem Fails if path %1 holds ; or #, on which procrun splits StartParams, StopParams and JvmOptions.
-:check_path
-set "PATH_TO_CHECK=%~1"
-set "PATH_CHECKED=%PATH_TO_CHECK:;=%"
-set "PATH_CHECKED=%PATH_CHECKED:#=%"
-if not "%PATH_CHECKED%"=="%PATH_TO_CHECK%" call :fail "%~1 holds a ; or a #, which procrun cannot pass on: choose another INSTALL_ROOT." & exit /b 1
-exit /b 0
 
 rem Starts the service, then waits for ApacheDS: procrun reports the service running as soon as
 rem the JVM is up, while ApacheDS takes a few seconds more and may still fail and stop the

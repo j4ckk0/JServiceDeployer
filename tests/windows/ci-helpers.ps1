@@ -57,6 +57,7 @@ function Get-ProductDownloads([string] $Product, [string] $Version, [string] $Fo
     switch ($Product) {
         'keycloak' { $url = "https://github.com/keycloak/keycloak/releases/download/$Version/keycloak-$Version.zip"; $checksum = "$url.sha1" }
         'apacheds' { $url = "https://archive.apache.org/dist/directory/apacheds/dist/$Version/apacheds-$Version.zip"; $checksum = "$url.sha512" }
+        'activemq' { $url = "https://archive.apache.org/dist/activemq/$Version/apache-activemq-$Version-bin.zip"; $checksum = "$url.sha512" }
         default { Fail "Unknown product $Product" }
     }
     $zip = Get-Download $url $Folder

@@ -1,7 +1,8 @@
 # Windows Service Scripts
 
-Scripts that run Java servers as Windows services. Today they cover [Keycloak™](https://www.keycloak.org/) and
-[Apache Directory Server (ApacheDS)](https://directory.apache.org/apacheds/).
+Scripts that run Java servers as Windows services. Today they cover [Keycloak™](https://www.keycloak.org/),
+[Apache Directory Server (ApacheDS)](https://directory.apache.org/apacheds/) and
+[Apache ActiveMQ™ Classic](https://activemq.apache.org/components/classic/).
 
 For Keycloak: scripts to run it from its official zip: on Linux in development mode, and on
 Windows as a proper service, run by [Apache Commons Daemon procrun](https://commons.apache.org/proper/commons-daemon/procrun.html)
@@ -15,6 +16,9 @@ ships: the Windows deployer takes them, with a Java 21+, to install the service.
 
 For ApacheDS: a Windows deployer that runs the default instance of ApacheDS's zip as a service, run by procrun
 too, with the same `bin\service.bat` commands. See [Installing ApacheDS as a Windows service](#installing-apacheds-as-a-windows-service).
+
+For ActiveMQ Classic: a Windows deployer that runs the broker of ActiveMQ's zip as a service, run by procrun, with
+the same commands. See [Installing ActiveMQ Classic as a Windows service](#installing-activemq-classic-as-a-windows-service).
 
 **To deploy Keycloak on Windows, follow [docs/HOWTO.md](docs/HOWTO.md)**: a step-by-step guide for one typical production
 setup. This README is the reference: every script, option and limit.
@@ -37,10 +41,13 @@ setup. This README is the reference: every script, option and limit.
 | `scripts/windows/apacheds/deploy-apacheds-service.bat` | Windows | Deploys ApacheDS from the two zips as a Windows service |
 | `scripts/windows/apacheds/service.bat` | Windows | Installs or removes the ApacheDS service, as Tomcat's `bin\service.bat`; the deployer copies it into ApacheDS's `bin\` |
 | `scripts/windows/apacheds/README.txt` | Windows | The ApacheDS release's short instructions |
+| `scripts/windows/activemq/deploy-activemq-service.bat` | Windows | Deploys an ActiveMQ Classic broker from the two zips as a Windows service |
+| `scripts/windows/activemq/service.bat` | Windows | Installs or removes the ActiveMQ service, as Tomcat's `bin\service.bat`; the deployer copies it into ActiveMQ's `bin\` |
+| `scripts/windows/activemq/README.txt` | Windows | The ActiveMQ release's short instructions |
 | `scripts/generate-help.py` | anywhere | Builds `docs/help.html` from this README, and `docs/howto.html` from `docs/HOWTO.md` |
 | `scripts/make-release.sh` | Linux | Builds one release zip per product from a git tag |
-| `.github/workflows/windows-deployers.yml` | GitHub | Builds the release zips from each push, then deploys both products from them on a Windows runner |
-| `tests/windows/test-keycloak.ps1`, `test-apacheds.ps1`, `ci-helpers.ps1` | Windows | The CI's tests: deploy, check, restart and remove each product; not in releases |
+| `.github/workflows/windows-deployers.yml` | GitHub | Builds the release zips from each push, then deploys every product from them on a Windows runner |
+| `tests/windows/test-keycloak.ps1`, `test-apacheds.ps1`, `test-activemq.ps1`, `ci-helpers.ps1`, `get-downloads.ps1` | Windows | The CI's tests: deploy, check, restart and remove each product; not in releases |
 
 Each product has its folder in `scripts/windows/`, and its own release: that folder's deployer, `service.bat` and
 `README.txt`, with `deploy-common.bat`, `procrun-release.properties` and `LICENSE` (see [Releases](#releases)). The scripts directly in
@@ -55,8 +62,9 @@ Each product has its folder in `scripts/windows/`, and its own release: that fol
 | `keycloak-26.8.2.zip`, with its `.sha1` | https://www.keycloak.org/downloads (https://github.com/keycloak/keycloak/releases/download/26.8.2/keycloak-26.8.2.zip) | the `.sha1` file next to it |
 | `commons-daemon-1.6.1-bin-windows.zip` | https://archive.apache.org/dist/commons/daemon/binaries/windows/commons-daemon-1.6.1-bin-windows.zip | the SHA-512 pinned in `procrun-release.properties` |
 | `apacheds-2.0.0.AM27.zip`, with its `.sha512`, for ApacheDS | https://directory.apache.org/apacheds/downloads.html (https://archive.apache.org/dist/directory/apacheds/dist/2.0.0.AM27/apacheds-2.0.0.AM27.zip) | the `.sha512` file next to it |
+| `apache-activemq-6.4.0-bin.zip`, with its `.sha512`, for ActiveMQ | https://activemq.apache.org/components/classic/download/ (https://archive.apache.org/dist/activemq/6.4.0/apache-activemq-6.4.0-bin.zip) | the `.sha512` file next to it |
 
-The ApacheDS zip has no download script: get it from the address above.
+The ApacheDS and ActiveMQ zips have no download script: get them from the addresses above.
 
 **Maintainers** of this project get them with the download scripts, which put them in `externals/`, ignored by git:
 
@@ -645,6 +653,123 @@ Not run on Windows yet: `/config`, `/bind-address`, the password prompts, a non-
 Windows. To check one by hand: `bin\apacheds-default.exe //PS//apacheds-default` prints what procrun stored, and
 the instance's `log\` folder holds the logs.
 
+## Installing ActiveMQ Classic as a Windows service
+
+ActiveMQ Classic's zip ships the Tanuki Java Service Wrapper, in `bin\win64\`, to run the broker as a service.
+`deploy-activemq-service.bat` runs it with procrun instead, as for Keycloak, ApacheDS and Tomcat. It leaves the
+broker's configuration, `conf\`, as the zip ships it.
+
+### Requirements
+
+- 64-bit Windows 10 1803, Windows Server 2019 or later, and a command prompt opened as Administrator, in 64-bit
+  `cmd.exe`.
+- A 64-bit Java 17 to 25, JDK or JRE, the versions ActiveMQ 6.4 supports: `JAVA_HOME`, `/java-home`, or the one
+  `java` on PATH runs. A newer Java gets a warning, not a refusal.
+- `deploy-activemq-service.bat`, `service.bat`, `deploy-common.bat` and `procrun-release.properties` in the same
+  folder, as in the release. In this repository, the deployer finds the last two in the parent folder.
+- The two zips: ActiveMQ's, `apache-activemq-6.4.0-bin.zip`, with its `.sha512` if you can, and procrun 1.6.1's (see
+  [Getting the two zips](#getting-the-two-zips)).
+
+### Quick start
+
+From the folder of this project's ActiveMQ release (`scripts\windows\activemq\` in this repository), in an
+administrator prompt, with the two zips in `C:\Deploy\`:
+
+```bat
+deploy-activemq-service.bat C:\Deploy\apache-activemq-6.4.0-bin.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
+```
+
+The broker then runs as the service `activemq-broker`, with the configuration the zip ships, which is not for
+production:
+- OpenWire listens on port 61616 on every network interface, and the broker asks clients for no credentials: the
+  authentication plugin is commented out in `conf\activemq.xml`. While Windows Firewall is on, it blocks other
+  computers until a rule lets them in, and the deployer makes none.
+- The web console, `http://127.0.0.1:8161/admin/`, is reachable from the server only, and logs in as `admin` with
+  the well-known password `admin`, from `conf\users.properties`.
+
+Review `conf\` before letting other computers in, then restart the service. ActiveMQ's `conf\activemq.xml` explains
+how to turn on authentication; the deployer has no option for it yet.
+
+### Options
+
+```
+deploy-activemq-service.bat [/java-home DIR] [/heap-min MB] [/heap-max MB] [/startup MODE] [/recovery]
+    [/nostart] ACTIVEMQ_ZIP PROCRUN_ZIP [INSTALL_ROOT] [SERVICE_NAME]
+```
+
+| Option | Effect |
+|---|---|
+| `/java-home DIR` | The Java to use, instead of `JAVA_HOME` |
+| `/heap-min MB`, `/heap-max MB` | Java heap sizes; default 1024 each, as ActiveMQ's launchers |
+| `/startup MODE` | `auto` (default), `delayed` or `manual` |
+| `/recovery` | Windows restarts the service when it fails |
+| `/nostart` | Installs the service without starting it |
+| `INSTALL_ROOT` | The folder that receives `apache-activemq-<version>\`; default `%ProgramFiles%\ActiveMQ` |
+| `SERVICE_NAME` | Default `activemq-broker`. Not `ActiveMQ`, the name `bin\win64\InstallService.bat` gives its own service: `bin\activemq.exe` would shadow `bin\activemq.bat` |
+
+### What the deployer does
+
+1. Checks the options, the administrator rights, the service name, the install folder (no `;` or `#`, on which
+   procrun splits its options) and Java.
+2. Checks the procrun zip against the SHA-512 pinned in `procrun-release.properties`, and the ActiveMQ zip against
+   the `.sha512` file next to it, if present.
+3. Unzips ActiveMQ into `INSTALL_ROOT\apache-activemq-<version>\`.
+4. Sets the permissions, by SID: nothing inherited; administrators and SYSTEM have full control; LocalService and
+   users may read the program. Only administrators, SYSTEM and LocalService, which may read it, reach `conf\`: it
+   holds the broker's, console's and JMX accounts and passwords, and keystores. Only administrators, SYSTEM and
+   LocalService, which may modify it, reach `data\`: the messages, in KahaDB, and the logs.
+5. Copies procrun into `bin\` as `activemq-broker.exe` and `activemq-brokerw.exe`, with its licence and notice,
+   and `service.bat`, then runs `bin\service.bat install`, which renames the executables after another service name.
+6. Sets the recovery actions if asked, starts the service, and waits until the broker logs that it started, in
+   `data\activemq.log`.
+
+Exit codes: `0` done; `1` not installed; `3` installed, but ActiveMQ stopped while starting.
+
+### The service script: bin\service.bat
+
+`service.bat install|remove [service_name [--rename]] [--user username]`, as the others and Tomcat's. Its
+environment variables: `ACTIVEMQ_HOME` (default: the folder above `bin\`), `JRE_HOME` or `JAVA_HOME`,
+`SERVICE_STARTUP_MODE` (default `manual`), `JvmMs` and `JvmMx` (default 1024 each).
+
+The service runs `org.apache.activemq.console.Main start` inside procrun, with the system properties of ActiveMQ's
+`bin\activemq.bat`, as absolute paths, and the module options and `-XX:+ExitOnOutOfMemoryError` of its Unix
+`bin/activemq`, which `bin\activemq.bat` lacks. `Main start` returns only once the broker has stopped. To stop,
+procrun calls `System.exit(0)`, as for Keycloak: the shutdown hook `Main start` sets closes the connectors and
+KahaDB, as Ctrl+C does. It runs as `NT AUTHORITY\LocalService`. Logs: `data\` (`activemq.log`, `audit.log`,
+`procrun.*.log`, `<service>-stdout.*.log`, `<service>-stderr.*.log`).
+
+`service.bat remove` stops and removes the service, and keeps ActiveMQ's folder, configuration and messages.
+
+### What was tested
+
+On Linux, with the ActiveMQ 6.4.0 zip, its SHA-512 and its GPG signature checked against ActiveMQ's KEYS, started
+the way procrun starts it: `Main start` in a thread of one JVM, in a folder with a space, with the service's options,
+then `System.exit(0)` from another thread.
+- **Java 17, 21 and 25:** the broker starts in about 4 seconds, with no warning from Java; its only warnings say
+  that its store limits exceed the free disk space. OpenWire listens on every interface, the web console on
+  127.0.0.1 only, and it asks for admin/admin.
+- **Clean stop:** about a second after `System.exit`, the broker logs "is shutdown" and KahaDB is closed: the next
+  start does not recover the journal, which a killed broker does ("Recovering pageFile free list due to prior
+  unclean shutdown").
+- **Persistent messages:** sent with ActiveMQ's own client, `bin/activemq producer`, they are there after a stop and
+  start, and `bin/activemq consumer` receives them.
+- **Jolokia**, the console's JMX API: it reads its access policy from `conf\jolokia-access.xml` through the
+  `file:` URL the service gives, as its POST-only rule and origin check show.
+
+On Windows, the CI runs the `.bat` scripts on each push, as for the others:
+- **Before installing:** the usage text; a wrong `/heap-max`, from the release layout and from the repository's; an
+  install folder holding a `#`.
+- **Default broker**, as `README.txt` shows it: the zip's SHA-512 is verified; the service runs; OpenWire listens;
+  the web console asks for credentials and takes admin/admin; Jolokia reports the version, and refuses a request
+  without an `Origin` header, as `conf\jolokia-access.xml` asks. Five persistent messages
+  sent before a stop and start are there after it, KahaDB logs no recovery, and they are received; removal keeps
+  `data\kahadb`.
+- **A setup with options**, in a folder with a space and under another service name: Java 25, `/heap-max 512`
+  alone, which takes the minimum down with it, `/startup delayed` and `/recovery`, checked through Jolokia, the
+  JVM arguments the broker prints and `sc`; a stop and start; removal.
+
+The ActiveMQ CI tests have not run yet.
+
 ## The HTML help
 
 `docs/help.html` is this README as a single web page, with a table of contents, for reading on a server without a
@@ -664,22 +789,25 @@ The generator uses Python's standard library only, and the page needs no network
 | Keycloak (server distribution) | https://www.keycloak.org/downloads | Apache License 2.0 |
 | Apache Commons Daemon procrun 1.6.1 (`prunsrv.exe`, `prunmgr.exe`) | https://commons.apache.org/proper/commons-daemon/ | Apache License 2.0 |
 | Apache Directory Server (ApacheDS) 2.0.0.AM27, zip distribution | https://directory.apache.org/apacheds/downloads.html | Apache License 2.0 |
+| Apache ActiveMQ Classic 6.4.0, `apache-activemq-6.4.0-bin.zip` | https://activemq.apache.org/components/classic/download/ | Apache License 2.0 |
 
 The Windows CI also uses, on GitHub's runners only: the GitHub Actions `checkout`, `cache`, `upload-artifact` and
-`download-artifact` (MIT License), and the runner image's Java 21, an OpenJDK build, and PostgreSQL 17 (PostgreSQL
-License). The CI caches the three zips above in the repository's Actions cache.
+`download-artifact` (MIT License), and the runner image's Java 17, 21 and 25, OpenJDK builds, and PostgreSQL 17
+(PostgreSQL License). The CI caches the zips above in the repository's Actions cache.
 
 None is stored in this repository: each is downloaded when needed. The Windows deployer copies procrun's
 `LICENSE.txt` and `NOTICE.txt` next to its executables, as the Apache License asks. See `NOTICE`.
 
-`scripts/windows/keycloak/service.bat` and `scripts/windows/apacheds/service.bat` take their commands, arguments and
-environment variables from Apache Tomcat's `bin\service.bat` (Apache License 2.0), so that Keycloak and ApacheDS are
-managed the same way. Their code is this project's own: no
+`scripts/windows/keycloak/service.bat`, `scripts/windows/apacheds/service.bat` and `scripts/windows/activemq/service.bat`
+take their commands, arguments and environment variables from Apache Tomcat's `bin\service.bat` (Apache License 2.0),
+so that Keycloak, ApacheDS and ActiveMQ are managed the same way. Their code is this project's own: no
 Tomcat code is copied.
 
 `scripts/windows/keycloak/service.bat` gives Keycloak the Java options of Keycloak's own `bin/kc.bat` (Apache License 2.0).
 `scripts/windows/apacheds/service.bat` gives ApacheDS the system properties of its `bin\apacheds.bat` and of its
 installer's `conf\wrapper.conf` (Apache License 2.0).
+`scripts/windows/activemq/service.bat` gives ActiveMQ the Java options of its `bin\activemq.bat`, `bin/activemq` and
+`bin\win64\wrapper.conf` (Apache License 2.0).
 
 ## Releases
 
@@ -695,6 +823,8 @@ Each release on GitHub has one zip per product. Keycloak's, `windows-service-scr
 ApacheDS's, `windows-service-scripts-apacheds-<version>.zip`, holds the same files for ApacheDS:
 `deploy-apacheds-service.bat`, its `service.bat` and `README.txt`, `deploy-common.bat`, `procrun-release.properties`
 and `LICENSE`. Releases up to 1.2.0 have no `deploy-common.bat`: each deployer held its own copy of those subroutines.
+ActiveMQ's, `windows-service-scripts-activemq-<version>.zip`, holds the same for ActiveMQ, from the release after
+1.3.0 on.
 
 None includes the product or procrun, which the administrator downloads, nor the documentation, which stays
 here. To build them, tag the commit `v<version>` and run `scripts/make-release.sh <version>`, which builds every
@@ -707,8 +837,8 @@ This project is licensed under the [Apache License 2.0](LICENSE). See `NOTICE` f
 
 ## Trademarks
 
-Keycloak™ is a trademark of its respective owner. Apache, Apache Commons, Commons Daemon, Apache Directory, ApacheDS and
-Tomcat are trademarks of the Apache Software Foundation. Windows is a trademark of Microsoft Corporation. GitHub is a
+Keycloak™ is a trademark of its respective owner. Apache, Apache Commons, Commons Daemon, Apache Directory, ApacheDS,
+ActiveMQ, Apache ActiveMQ and Tomcat are trademarks of the Apache Software Foundation. Windows is a trademark of Microsoft Corporation. GitHub is a
 trademark of its respective owner. Postgres and PostgreSQL are trademarks or registered trademarks of the PostgreSQL
 Community Association of Canada. This project is an independent work,
 not affiliated with, endorsed or sponsored by any of them; it names them only to say what it works with.

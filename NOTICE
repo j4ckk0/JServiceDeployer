@@ -23,6 +23,17 @@ of its Windows installer's conf/wrapper.conf.
            in the header of scripts/windows/apacheds/service.bat.
 
 
+Text from ActiveMQ
+------------------
+
+scripts/windows/activemq/service.bat gives the broker the Java options of ActiveMQ's bin/activemq.bat,
+bin/activemq and bin/win64/wrapper.conf.
+  Source:  Apache ActiveMQ Classic 6.4.0, apache-activemq-6.4.0-bin.zip
+           (https://activemq.apache.org/components/classic/download/)
+  License: Apache License 2.0; ActiveMQ's NOTICE, which it asks derivative works to carry, is copied
+           in the header of scripts/windows/activemq/service.bat.
+
+
 Third-party software used, not included
 ---------------------------------------
 
@@ -47,7 +58,9 @@ Apache Commons Daemon (procrun) 1.6.1
            prunmgr.exe, as keycloak.exe and keycloakw.exe, in Keycloak's bin folder, together with
            commons-daemon-LICENSE.txt and commons-daemon-NOTICE.txt.
            scripts/windows/apacheds/deploy-apacheds-service.bat installs them the same way,
-           as apacheds-default.exe and apacheds-defaultw.exe, in ApacheDS's bin folder.
+           as apacheds-default.exe and apacheds-defaultw.exe, in ApacheDS's bin folder, and
+           scripts/windows/activemq/deploy-activemq-service.bat as activemq-broker.exe and
+           activemq-brokerw.exe, in ActiveMQ's bin folder.
 
 Apache Directory Server (ApacheDS) 2.0.0.AM27
   Source:  https://directory.apache.org/apacheds/downloads.html
@@ -56,19 +69,27 @@ Apache Directory Server (ApacheDS) 2.0.0.AM27
   Use:     downloaded by the administrator (scripts/windows/apacheds/README.txt);
            scripts/windows/apacheds/deploy-apacheds-service.bat installs it.
 
+Apache ActiveMQ Classic 6.4.0
+  Source:  https://activemq.apache.org/components/classic/download/
+           (https://archive.apache.org/dist/activemq/6.4.0/apache-activemq-6.4.0-bin.zip)
+  License: Apache License 2.0 (LICENSE and NOTICE inside the zip)
+  Use:     downloaded by the administrator (scripts/windows/activemq/README.txt);
+           scripts/windows/activemq/deploy-activemq-service.bat installs it.
+
 Apache Tomcat bin/service.bat (interface only)
   Source:  https://tomcat.apache.org/ (https://github.com/apache/tomcat/blob/main/bin/service.bat)
   License: Apache License 2.0
-  Use:     scripts/windows/keycloak/service.bat and scripts/windows/apacheds/service.bat take the same
-           commands, arguments and environment variables, so that Keycloak and ApacheDS are managed the
-           way Tomcat is. No Tomcat code or text is copied.
+  Use:     scripts/windows/keycloak/service.bat, scripts/windows/apacheds/service.bat and
+           scripts/windows/activemq/service.bat take the same commands, arguments and environment
+           variables, so that Keycloak, ApacheDS and ActiveMQ are managed the way Tomcat is. No Tomcat
+           code or text is copied.
 
 
 Used by the continuous integration only
 ---------------------------------------
 
 .github/workflows/windows-deployers.yml runs on GitHub-hosted runners. Nothing below is stored in this
-repository or included in its releases. The CI downloads Keycloak, ApacheDS and procrun from their
+repository or included in its releases. The CI downloads Keycloak, ApacheDS, ActiveMQ and procrun from their
 publishers, as above, and keeps them in the workflow's GitHub Actions cache, which only this
 repository's workflows read.
 
@@ -77,7 +98,7 @@ GitHub Actions: actions/checkout, actions/cache, actions/upload-artifact, action
   License: MIT License
   Use:     referenced by the workflow, run by GitHub.
 
-Java 21 and PostgreSQL 17, installed on GitHub's Windows Server 2025 runner image
+Java 17, 21 and 25 and PostgreSQL 17, installed on GitHub's Windows Server 2025 runner image
   Source:  https://github.com/actions/runner-images (images/windows/Windows2025-Readme.md, which
            does not name the Java vendor)
   License: Java: that of the image's JDK, an OpenJDK build; PostgreSQL: the PostgreSQL License
@@ -89,7 +110,7 @@ Trademarks
 ----------
 
 Keycloak(TM) is a trademark of its respective owner. Apache, Apache Commons, Commons Daemon, Apache Directory,
-ApacheDS and Tomcat are trademarks of The Apache Software Foundation. Windows is a trademark of Microsoft Corporation.
+ApacheDS, ActiveMQ, Apache ActiveMQ and Tomcat are trademarks of The Apache Software Foundation. Windows is a trademark of Microsoft Corporation.
 GitHub is a trademark of its respective owner. Postgres and PostgreSQL are trademarks or registered trademarks of the
 PostgreSQL Community Association of Canada. This project
 is an independent work, not affiliated with, endorsed or sponsored by any of them.

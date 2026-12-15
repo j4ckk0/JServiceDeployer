@@ -153,6 +153,7 @@ if not defined PROCRUN_ZIP_PATH goto :usage
 if not defined INSTALL_ROOT set "INSTALL_ROOT=%ProgramFiles%\Keycloak"
 if not defined SERVICE_NAME set "SERVICE_NAME=Keycloak"
 call "%DEPLOY_LIB%" :check_service_name || exit /b 1
+call "%DEPLOY_LIB%" :check_path "%INSTALL_ROOT%" || exit /b 1
 
 if not exist "%KC_ZIP%" call :fail "Keycloak zip not found: %KC_ZIP%" & exit /b 1
 if not exist "%PROCRUN_ZIP_PATH%" call :fail "Procrun zip not found: %PROCRUN_ZIP_PATH%" & exit /b 1
