@@ -16,7 +16,9 @@ Deploys Keycloak(TM) as a Windows service, run by Apache Commons Daemon procrun.
    The server also needs a 64-bit Java 21 or later, installed.
 
 
-2. In a command prompt opened as Administrator, in this folder:
+2. Keep this zip's files together: the deployer needs deploy-common.bat and
+   procrun-release.properties next to it. In a command prompt opened as
+   Administrator, in this folder:
 
      deploy-keycloak-service.bat C:\Deploy\keycloak-26.8.2.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
 

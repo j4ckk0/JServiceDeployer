@@ -16,7 +16,9 @@ Deploys Apache Directory Server (ApacheDS) as a Windows service, run by Apache C
    The server also needs a 64-bit Java 11 or later, installed.
 
 
-2. In a command prompt opened as Administrator, in this folder:
+2. Keep this zip's files together: the deployer needs deploy-common.bat and
+   procrun-release.properties next to it. In a command prompt opened as
+   Administrator, in this folder:
 
      deploy-apacheds-service.bat C:\Deploy\apacheds-2.0.0.AM27.zip C:\Deploy\commons-daemon-1.6.1-bin-windows.zip
 

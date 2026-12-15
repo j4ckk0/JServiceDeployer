@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 (2026-12-15)
 
 - **Windows CI:** `.github/workflows/windows-deployers.yml` builds the release zips from each push, then deploys
   Keycloak and ApacheDS from them on a GitHub-hosted Windows Server 2025 runner. It checks each service, a stop and
@@ -10,7 +10,7 @@
 - **Shared subroutines:** the steps both deployers had their own copy of now live in one file,
   `scripts/windows/deploy-common.bat`: Java and procrun pin checks, checksums, unzip, port and size checks, firewall
   rules, recovery, and the error and rollback path. Each release zip gains this file, which must stay next to the
-  deployer. The deployers are meant to behave as before, apart from ApacheDS's Java version error, which now names
+  deployer, as its `README.txt` says. The deployers are meant to behave as before, apart from ApacheDS's Java version error, which now names
   ApacheDS. The Windows CI runs them.
 
 ## 1.2.0 (2026-12-13)
