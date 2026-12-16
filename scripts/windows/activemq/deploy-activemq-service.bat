@@ -174,6 +174,9 @@ rem in KahaDB, and the logs: the service writes there, and no one else reads it.
 icacls "%AMQ_HOME%" /inheritance:r /grant:r "%SID_ADMINS%:(OI)(CI)F" "%SID_SYSTEM%:(OI)(CI)F" "%SID_SERVICE%:(OI)(CI)RX" "%SID_USERS%:(OI)(CI)RX" >nul || (call :fail "Cannot set permissions on %AMQ_HOME%" & exit /b 1)
 icacls "%CONF_DIR%" /inheritance:r /grant:r "%SID_ADMINS%:(OI)(CI)F" "%SID_SYSTEM%:(OI)(CI)F" "%SID_SERVICE%:(OI)(CI)RX" >nul || (call :fail "Cannot set permissions on %CONF_DIR%" & exit /b 1)
 icacls "%DATA_DIR%" /inheritance:r /grant:r "%SID_ADMINS%:(OI)(CI)F" "%SID_SYSTEM%:(OI)(CI)F" "%SID_SERVICE%:(OI)(CI)M" >nul || (call :fail "Cannot set permissions on %DATA_DIR%" & exit /b 1)
+rem data\tmp is the JVM's temporary folder: before the web console and Jolokia start, Jetty makes a
+rem folder there, deletes it and makes it again. Delete-child lets the service delete what it made.
+icacls "%DATA_DIR%\tmp" /grant "%SID_SERVICE%:(CI)(DC)" >nul || (call :fail "Cannot set permissions on %DATA_DIR%\tmp" & exit /b 1)
 
 rem --- Service: ActiveMQ's bin\service.bat, as Tomcat's ------------------------------------
 rem Procrun goes into bin\ under service.bat's default names, with its licence and notice, which the

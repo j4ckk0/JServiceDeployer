@@ -111,10 +111,12 @@ function Assert-Output($Result, [string] $Pattern, [string] $What) {
 # Waits until Condition returns true, polling every 2 seconds, for up to Seconds.
 function Wait-Until([scriptblock] $Condition, [int] $Seconds, [string] $What) {
     $deadline = (Get-Date).AddSeconds($Seconds)
+    $lastError = $null
     while ((Get-Date) -lt $deadline) {
-        try { if (& $Condition) { return } } catch { }
+        try { if (& $Condition) { return } } catch { $lastError = $_.Exception.Message }
         Start-Sleep -Seconds 2
     }
+    if ($lastError) { Fail "Timed out after $Seconds s waiting for $What; last error: $lastError" }
     Fail "Timed out after $Seconds s waiting for $What"
 }
 

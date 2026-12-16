@@ -94,6 +94,27 @@ function Save-BrokerLogs([string] $AmqHome, [string] $Name) {
     $target = Join-Path $script:LogsDir $Name
     New-Item -ItemType Directory -Force -Path $target | Out-Null
     Get-ChildItem -Path "$AmqHome\data\*.log" -ErrorAction SilentlyContinue | Copy-Item -Destination $target -Force
+    # Never in the way of the removal that follows it.
+    try { Save-TempFolderReport $AmqHome "$target\tmp-folder.txt" } catch { Write-Host "No report on data\tmp: $($_.Exception.Message)" }
+}
+
+# Jetty's folders in data\tmp, while the service runs: their permissions, and, if a web application
+# failed to start, whether a folder Jetty could not delete is locked or only forbidden to the service.
+function Save-TempFolderReport([string] $AmqHome, [string] $Path) {
+    $tmp = "$AmqHome\data\tmp"
+    $report = New-Object System.Collections.Generic.List[string]
+    $report.Add((& icacls.exe $tmp) -join "`n")
+    foreach ($folder in Get-ChildItem -LiteralPath $tmp -Directory -Force -ErrorAction SilentlyContinue) {
+        $report.Add("--- $($folder.Name), owner $((Get-Acl -LiteralPath $folder.FullName).Owner)")
+        $report.Add((& icacls.exe $folder.FullName) -join "`n")
+        $report.Add(((Get-ChildItem -LiteralPath $folder.FullName -Recurse -Force | ForEach-Object { $_.FullName }) -join "`n"))
+    }
+    if ((Get-BrokerLog $AmqHome) -match 'Failed to delete temp dir: (\S+)') {
+        $leftover = $Matches[1]
+        try { [IO.Directory]::Delete($leftover, $true); $report.Add("Deleted by the test, as an administrator: $leftover") }
+        catch { $report.Add("The test could not delete $leftover`: $($_.Exception.Message)") }
+    }
+    Set-Content -LiteralPath $Path -Value $report -Encoding ASCII
 }
 
 # Checks before anything is installed, one scenario each, so that one failure hides none of the others.
@@ -134,9 +155,9 @@ Invoke-Scenario 'default broker, as README.txt shows it, with persistent message
     Assert-Output $result 'NOT FOR PRODUCTION' 'the default deployment'
     Assert-ServiceRunning 'activemq-broker'
     if (-not (Test-Port '127.0.0.1' 61616)) { Fail 'Nothing listens on the OpenWire port, 61616' }
-    # The deployer returns once the broker has started; the console starts later, and answers 503
-    # while its web applications start.
-    Wait-Until { (Get-HttpStatus "$Console/admin/") -ne 503 -and (Test-Port '127.0.0.1' 8161) } 90 'the web console'
+    # The deployer returns once the broker has started; the console starts later. Its login comes
+    # first, so only a logged-in request answers 503 while the console application is not running.
+    Wait-Until { (Get-HttpStatus "$Console/admin/" 'admin' 'admin') -notin 0, 503 } 90 'the web console'
     $status = Get-HttpStatus "$Console/admin/"
     if ($status -ne 401) { Fail "The web console answers $status without credentials, not 401" }
     $status = Get-HttpStatus "$Console/admin/" 'admin' 'admin'
