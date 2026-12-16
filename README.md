@@ -717,11 +717,14 @@ deploy-activemq-service.bat [/java-home DIR] [/heap-min MB] [/heap-max MB] [/sta
 4. Sets the permissions, by SID: nothing inherited; administrators and SYSTEM have full control; LocalService and
    users may read the program. Only administrators, SYSTEM and LocalService, which may read it, reach `conf\`: it
    holds the broker's, console's and JMX accounts and passwords, and keystores. Only administrators, SYSTEM and
-   LocalService, which may modify it, reach `data\`: the messages, in KahaDB, and the logs.
+   LocalService, which may modify it, reach `data\`: the messages, in KahaDB, and the logs. In `data\tmp`, the
+   JVM's temporary folder, LocalService may also delete what it holds: there Jetty makes a folder, deletes it and
+   makes it again, and the web console and Jolokia do not start without it.
 5. Copies procrun into `bin\` as `activemq-broker.exe` and `activemq-brokerw.exe`, with its licence and notice,
    and `service.bat`, then runs `bin\service.bat install`, which renames the executables after another service name.
 6. Sets the recovery actions if asked, starts the service, and waits until the broker logs that it started, in
-   `data\activemq.log`.
+   `data\activemq.log`. A start that procrun reports as failed is not the end: procrun gives up when the JVM takes
+   over about 3 seconds to load, while the service goes on starting.
 
 Exit codes: `0` done; `1` not installed; `3` installed, but ActiveMQ stopped while starting.
 
@@ -756,7 +759,7 @@ then `System.exit(0)` from another thread.
 - **Jolokia**, the console's JMX API: it reads its access policy from `conf\jolokia-access.xml` through the
   `file:` URL the service gives, as its POST-only rule and origin check show.
 
-On Windows, the CI runs the `.bat` scripts on each push, as for the others:
+On Windows, the CI runs the `.bat` scripts on each push, as for the others, with Java 21 unless said otherwise:
 - **Before installing:** the usage text; a wrong `/heap-max`, from the release layout and from the repository's; an
   install folder holding a `#`.
 - **Default broker**, as `README.txt` shows it: the zip's SHA-512 is verified; the service runs; OpenWire listens;
@@ -768,7 +771,9 @@ On Windows, the CI runs the `.bat` scripts on each push, as for the others:
   alone, which takes the minimum down with it, `/startup delayed` and `/recovery`, checked through Jolokia, the
   JVM arguments the broker prints and `sc`; a stop and start; removal.
 
-The ActiveMQ CI tests have not run yet.
+All passed, the first time on 2026-12-16. The earlier runs found the two points above that the Linux tests could
+not: procrun's early give-up, and the folder Jetty could not delete in `data\tmp` under Modify alone. Before
+removing each service, the test saves a report on `data\tmp` with its logs: why Modify was not enough is not known.
 
 ## The HTML help
 
