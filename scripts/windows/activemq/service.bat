@@ -8,7 +8,7 @@ rem bin\service.bat, so that ActiveMQ is managed as Tomcat is; its code is this 
 rem
 rem Usage, as Administrator: service.bat install|remove [service_name [--rename]] [--user username]
 rem Environment: ACTIVEMQ_HOME, JRE_HOME or JAVA_HOME, SERVICE_STARTUP_MODE, JvmMs, JvmMx. Details:
-rem run with no argument. Documentation: https://github.com/j4ckk0/windows-service-scripts
+rem run with no argument. Documentation: https://github.com/j4ckk0/JServiceDeployer
 rem
 rem Lives in ActiveMQ's bin\, next to activemq-broker.exe and activemq-brokerw.exe: procrun's
 rem prunsrv.exe and prunmgr.exe, renamed. The service runs as NT AUTHORITY\LocalService, procrun's

@@ -1,4 +1,4 @@
-# Windows Service Scripts
+# JServiceDeployer
 
 Scripts that run Java servers as Windows services. Today they cover [Keycloak™](https://www.keycloak.org/),
 [Apache Directory Server (ApacheDS)](https://directory.apache.org/apacheds/) and
@@ -816,8 +816,8 @@ installer's `conf\wrapper.conf` (Apache License 2.0).
 
 ## Releases
 
-Each release on GitHub has one zip per product. Keycloak's, `windows-service-scripts-keycloak-<version>.zip`
-(`windows-service-scripts-for-keycloak-1.0.0.zip` for 1.0.0), holds only what deploys Keycloak, in one folder:
+Each release on GitHub has one zip per product. Keycloak's, `JServiceDeployer-keycloak-<version>.zip`, holds only
+what deploys Keycloak, in one folder:
 - `deploy-keycloak-service.bat`;
 - `service.bat`, which the deployer installs into Keycloak's `bin\`;
 - `deploy-common.bat`, the subroutines the deployers share, which stays next to the deployer;
@@ -825,11 +825,14 @@ Each release on GitHub has one zip per product. Keycloak's, `windows-service-scr
 - `README.txt`, the short instructions;
 - `LICENSE`, which the Apache License asks to give to recipients.
 
-ApacheDS's, `windows-service-scripts-apacheds-<version>.zip`, holds the same files for ApacheDS:
+ApacheDS's, `JServiceDeployer-apacheds-<version>.zip`, holds the same files for ApacheDS:
 `deploy-apacheds-service.bat`, its `service.bat` and `README.txt`, `deploy-common.bat`, `procrun-release.properties`
 and `LICENSE`. Releases up to 1.2.0 have no `deploy-common.bat`: each deployer held its own copy of those subroutines.
-ActiveMQ's, `windows-service-scripts-activemq-<version>.zip`, holds the same for ActiveMQ, from the release after
+ActiveMQ's, `JServiceDeployer-activemq-<version>.zip`, holds the same for ActiveMQ, from the release after
 1.3.0 on.
+
+The project was named Windows Service Scripts up to 1.3.0, and the zips of those releases keep that name:
+`windows-service-scripts-<product>-<version>.zip`, and `windows-service-scripts-for-keycloak-1.0.0.zip` for 1.0.0.
 
 None includes the product or procrun, which the administrator downloads, nor the documentation, which stays
 here. To build them, tag the commit `v<version>` and run `scripts/make-release.sh <version>`, which builds every

@@ -9,7 +9,7 @@ rem
 rem Usage, as Administrator: service.bat install|remove [service_name [--rename]] [--user username]
 rem Environment: APACHEDS_HOME, APACHEDS_INSTANCE, JRE_HOME or JAVA_HOME, SERVICE_STARTUP_MODE,
 rem JvmMs, JvmMx. Details: run with no argument. Documentation:
-rem https://github.com/j4ckk0/windows-service-scripts
+rem https://github.com/j4ckk0/JServiceDeployer
 rem
 rem Lives in ApacheDS's bin\, next to apacheds-default.exe and apacheds-defaultw.exe: procrun's
 rem prunsrv.exe and prunmgr.exe, renamed. The service runs as NT AUTHORITY\LocalService, procrun's

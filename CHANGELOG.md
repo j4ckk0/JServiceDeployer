@@ -2,11 +2,14 @@
 
 ## Unreleased
 
+- **New name:** the project, Windows Service Scripts until now, is JServiceDeployer, at
+  https://github.com/j4ckk0/JServiceDeployer. The release zips are now `JServiceDeployer-<product>-<version>.zip`;
+  those of the releases up to 1.3.0 keep their names. The scripts and the services they deploy keep theirs.
 - **ActiveMQ Classic:** `scripts/windows/activemq/` deploys an Apache ActiveMQ Classic 6.4 broker from its zip as a
   Windows service run by procrun, with the same `bin\service.bat` commands as the others. The broker keeps the
   configuration the zip ships; the deployer reports what of it is not for production. Options: `/java-home`,
   `/heap-min`, `/heap-max` (default 1024 MB each, as ActiveMQ's launchers), `/startup`, `/recovery`, `/nostart`.
-  Its release zip is `windows-service-scripts-activemq-<version>.zip`, and the Windows CI tests it.
+  Its release zip is `JServiceDeployer-activemq-<version>.zip`, and the Windows CI tests it.
 - **Shared subroutines:** `deploy-common.bat` gains the install-folder check (no `;` or `#`, on which procrun splits
   its options), which the Keycloak deployer lacked; the `.sha512` check, which ApacheDS's deployer had alone; and an
   optional highest Java version, above which the deployer warns.

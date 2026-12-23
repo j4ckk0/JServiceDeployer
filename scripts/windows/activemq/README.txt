@@ -1,5 +1,5 @@
-Windows Service Scripts
-=======================
+JServiceDeployer
+================
 
 Deploys an Apache ActiveMQ(TM) Classic broker as a Windows service, run by Apache Commons
 Daemon procrun.
@@ -41,7 +41,7 @@ Daemon procrun.
 To remove the service (the messages stay in data\kahadb):
      "C:\Program Files\ActiveMQ\apache-activemq-6.4.0\bin\service.bat" remove
 
-Documentation: https://github.com/j4ckk0/windows-service-scripts
+Documentation: https://github.com/j4ckk0/JServiceDeployer
 
 Licensed under the Apache License 2.0 (see LICENSE). Apache, ActiveMQ, Apache ActiveMQ and
 Apache Commons Daemon are trademarks of The Apache Software Foundation; Windows is a trademark

@@ -10,7 +10,7 @@ rem service as Tomcat's does. The broker keeps the configuration the zip ships, 
 rem
 rem Usage, as Administrator: deploy-activemq-service.bat [OPTIONS] ACTIVEMQ_ZIP PROCRUN_ZIP
 rem                          [INSTALL_ROOT] [SERVICE_NAME]
-rem Options: run with /?. Documentation: https://github.com/j4ckk0/windows-service-scripts
+rem Options: run with /?. Documentation: https://github.com/j4ckk0/JServiceDeployer
 rem Needs service.bat, deploy-common.bat and procrun-release.properties next to this script (in
 rem the repository, the latter two one folder up), 64-bit Windows 10 1803 / Server 2019 or later,
 rem and a 64-bit Java 17+, found through JAVA_HOME, else through java on PATH.

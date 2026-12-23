@@ -10,7 +10,7 @@ rem then manages the service as Tomcat's does.
 rem
 rem Usage, as Administrator: deploy-keycloak-service.bat [OPTIONS] KEYCLOAK_ZIP PROCRUN_ZIP
 rem                          [INSTALL_ROOT] [SERVICE_NAME]
-rem Options: run with /?. Documentation: https://github.com/j4ckk0/windows-service-scripts
+rem Options: run with /?. Documentation: https://github.com/j4ckk0/JServiceDeployer
 rem Given only the two zips, it installs a trial setup: plain HTTP on port 8080, embedded database,
 rem not for production. /conf, /cert, /keystore or /hostname make it a production setup.
 rem Needs service.bat, deploy-common.bat and procrun-release.properties next to this script (in

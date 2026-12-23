@@ -8,7 +8,7 @@ rem so that Keycloak is managed as Tomcat is; its code is this project's own.
 rem
 rem Usage, as Administrator: service.bat install|remove [service_name [--rename]] [--user username]
 rem Environment: KEYCLOAK_HOME, JRE_HOME or JAVA_HOME, SERVICE_STARTUP_MODE, JvmMs, JvmMx.
-rem Details: run with no argument. Documentation: https://github.com/j4ckk0/windows-service-scripts
+rem Details: run with no argument. Documentation: https://github.com/j4ckk0/JServiceDeployer
 rem
 rem Lives in Keycloak's bin\, next to keycloak.exe and keycloakw.exe: procrun's prunsrv.exe and
 rem prunmgr.exe, renamed. The service runs as NT AUTHORITY\LocalService, procrun's default

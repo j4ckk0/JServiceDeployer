@@ -8,10 +8,10 @@
 #
 # Usage: scripts/make-release.sh VERSION [PRODUCT...]   e.g. 1.1.0 keycloak, for the tag v1.1.0
 #        Without PRODUCT, every folder of scripts/windows/ at the tag that holds a deployer.
-# Output: dist/windows-service-scripts-PRODUCT-VERSION.zip and its .sha256 file, per product.
+# Output: dist/JServiceDeployer-PRODUCT-VERSION.zip and its .sha256 file, per product.
 set -euo pipefail
 
-readonly NAME="windows-service-scripts"
+readonly NAME="JServiceDeployer"
 readonly WINDOWS_DIR="scripts/windows"
 
 version="${1:-}"

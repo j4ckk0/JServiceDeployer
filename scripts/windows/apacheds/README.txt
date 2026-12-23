@@ -1,5 +1,5 @@
-Windows Service Scripts
-=======================
+JServiceDeployer
+================
 
 Deploys Apache Directory Server (ApacheDS) as a Windows service, run by Apache Commons Daemon procrun.
 
@@ -43,7 +43,7 @@ Deploys Apache Directory Server (ApacheDS) as a Windows service, run by Apache C
 To remove the service:
      "C:\Program Files\ApacheDS\apacheds-2.0.0.AM27\bin\service.bat" remove
 
-Documentation: https://github.com/j4ckk0/windows-service-scripts
+Documentation: https://github.com/j4ckk0/JServiceDeployer
 
 Licensed under the Apache License 2.0 (see LICENSE). Apache, Apache Directory, ApacheDS and Apache
 Commons Daemon are trademarks of The Apache Software Foundation; Windows is a trademark of Microsoft
