@@ -828,8 +828,7 @@ what deploys Keycloak, in one folder:
 ApacheDS's, `JServiceDeployer-apacheds-<version>.zip`, holds the same files for ApacheDS:
 `deploy-apacheds-service.bat`, its `service.bat` and `README.txt`, `deploy-common.bat`, `procrun-release.properties`
 and `LICENSE`. Releases up to 1.2.0 have no `deploy-common.bat`: each deployer held its own copy of those subroutines.
-ActiveMQ's, `JServiceDeployer-activemq-<version>.zip`, holds the same for ActiveMQ, from the release after
-1.3.0 on.
+ActiveMQ's, `JServiceDeployer-activemq-<version>.zip`, holds the same for ActiveMQ, from 1.4.0 on.
 
 The project was named Windows Service Scripts up to 1.3.0, and the zips of those releases keep that name:
 `windows-service-scripts-<product>-<version>.zip`, and `windows-service-scripts-for-keycloak-1.0.0.zip` for 1.0.0.

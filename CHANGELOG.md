@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 (2026-12-23)
 
 - **New name:** the project, Windows Service Scripts until now, is JServiceDeployer, at
   https://github.com/j4ckk0/JServiceDeployer. The release zips are now `JServiceDeployer-<product>-<version>.zip`;
